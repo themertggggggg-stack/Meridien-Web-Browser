@@ -5,17 +5,20 @@
 <h1 align="center">Meridien Web Browser</h1>
 
 <p align="center">
-  The web browser of <b>SanpOS</b> (AROS x86_64), drawn by <b>WebKit 2.54.6</b>.<br>
+  A web browser for <b>AROS</b> (x86_64), drawn by <b>WebKit 2.54.6</b>.<br>
+  <i>Made for SanpOS (AROS Distro)</i><br>
   Made by <b>NAZMERTSdev</b> together with <b>Claude (Anthropic)</b>.
 </p>
 
 ---
 
-**Meridien Web Browser** is the web browser of **SanpOS**, an AROS x86_64 distribution. Pages are drawn by a port of **WebKit 2.54.6** (the WebKitGTK release) running on AROS, with Meridien's own native interface on top.
+**Meridien Web Browser** is a web browser for **AROS** (x86_64). Pages are drawn by a port of **WebKit 2.54.6** (the WebKitGTK release) running on AROS, with Meridien's own native interface on top.
+
+*Made for SanpOS (AROS Distro).*
 
 ## Requirements
 
-- SanpOS, or AROS x86_64 with ABI v11
+- AROS x86_64 with ABI v11 (made for and tested on SanpOS, an AROS distro)
 - A network connection and a few hundred MB of free RAM (the program is about 210 MB)
 
 ## Features
@@ -24,16 +27,16 @@
 - Tabs and new windows
 - Downloads panel
 - Favicons and favourites
-- Dark and light mode following the SanpOS Zune colours
+- Dark and light mode following the Zune colours
 - Page inspector
 - Google as the default start page and search
 - Opens a start page or a local `.html` file given as an argument (used by Directory Surfer)
 
 **Known gaps:** YouTube video playback, saved passwords, persistent cookies, find in page. Opening local `.html` files from Directory Surfer is not fully tested yet.
 
-## Install
+## Download for AROS
 
-1. Download `Meridien_SanpOS.zip` from the Releases page and unpack it on SanpOS.
+1. Download `Meridien_SanpOS.zip` from the Releases page and unpack it on AROS.
 2. In the unpacked drawer run `Execute Install_Meridien`.
 3. Meridien is installed in `SYS:Utilities/Meridien`.
 
@@ -53,5 +56,7 @@ You need the AROS x86_64 cross toolchain and the WebKit tree with `webkit-patche
 ## Licence
 
 Meridien's own code is under the GNU Lesser General Public License 2.1 (see `LICENSE`). WebKit is copyright Apple Inc. and the WebKit contributors and stays under the licences of its source files. The patches here are under the same terms as the files they change.
+
+Meridien is an independent project and is not part of AROS itself.
 
 Copyright (C) 2026 Nazmi Mert Ertas (Matt Ertas), NAZMERTSdev.
