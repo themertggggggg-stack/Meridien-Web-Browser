@@ -48,6 +48,8 @@
 | `docs/` | Pictures for this page |
 | `LICENSE` | GNU LGPL 2.1 |
 | `THIRD_PARTY.md` | The libraries inside the program and their licences |
+| `licenses/` | The full licence texts of those libraries |
+| `BUILDING.md` | How to build Meridien |
 
 ## Building
 
