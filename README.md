@@ -47,6 +47,7 @@
 | `webkit-patches/` | The changes to WebKit 2.54.6 (`57bd049a46a`, tag `webkitgtk-2.54.6`) that make it build and run on AROS, as `git format-patch` files, plus one patch with the latest uncommitted changes |
 | `docs/` | Pictures for this page |
 | `LICENSE` | GNU LGPL 2.1 |
+| `THIRD_PARTY.md` | The libraries inside the program and their licences |
 
 ## Building
 
