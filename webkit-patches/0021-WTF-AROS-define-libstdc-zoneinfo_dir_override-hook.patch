@@ -1,0 +1,46 @@
+From 54441e466f4495149190ed61c16c134570652f8b Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 18:06:46 -0800
+Subject: [PATCH 21/24] WTF AROS: define libstdc++ zoneinfo_dir_override hook
+
+---
+ Source/WTF/wtf/PlatformJSCOnly.cmake         |  2 +-
+ Source/WTF/wtf/aros/LibstdcppSupportAROS.cpp | 13 +++++++++++++
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+ create mode 100644 Source/WTF/wtf/aros/LibstdcppSupportAROS.cpp
+
+diff --git a/Source/WTF/wtf/PlatformJSCOnly.cmake b/Source/WTF/wtf/PlatformJSCOnly.cmake
+index 42989036f2a..ed005f5bbfb 100644
+--- a/Source/WTF/wtf/PlatformJSCOnly.cmake
++++ b/Source/WTF/wtf/PlatformJSCOnly.cmake
+@@ -34,7 +34,7 @@ if (WIN32)
+ else ()
+     if (CMAKE_SYSTEM_NAME STREQUAL "AROS")
+         set(WTF_OSALLOCATOR_SOURCE aros/OSAllocatorAROS.cpp)
+-        list(APPEND WTF_SOURCES aros/MappedFileDataAROS.cpp)
++        list(APPEND WTF_SOURCES aros/MappedFileDataAROS.cpp aros/LibstdcppSupportAROS.cpp)
+     else ()
+         set(WTF_OSALLOCATOR_SOURCE posix/OSAllocatorPOSIX.cpp)
+     endif ()
+diff --git a/Source/WTF/wtf/aros/LibstdcppSupportAROS.cpp b/Source/WTF/wtf/aros/LibstdcppSupportAROS.cpp
+new file mode 100644
+index 00000000000..eac0147ca6f
+--- /dev/null
++++ b/Source/WTF/wtf/aros/LibstdcppSupportAROS.cpp
+@@ -0,0 +1,13 @@
++/*
++ * Copyright (C) 2026 NAZMERTSdev. All rights reserved.
++ */
++
++#include "config.h"
++
++// libstdc++'s C++20 time zone database looks for this optional hook (a weak symbol that
++// the libstdc++ test-suite overrides). AROS's linker refuses undefined weak symbols, so
++// provide the "no override" answer: use the default zoneinfo location.
++namespace __gnu_cxx {
++const char* zoneinfo_dir_override();
++const char* zoneinfo_dir_override() { return nullptr; }
++}
+-- 
+2.53.0
+

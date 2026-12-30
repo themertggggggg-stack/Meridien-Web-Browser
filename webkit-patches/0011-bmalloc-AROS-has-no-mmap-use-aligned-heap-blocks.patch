@@ -1,0 +1,94 @@
+From 01c66c46141d17da6fa8ab425d9b827230cba288 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 17:51:40 -0800
+Subject: [PATCH 11/24] bmalloc: AROS has no mmap, use aligned heap blocks
+
+---
+ Source/bmalloc/bmalloc/VMAllocate.h | 57 ++++++++++++++++++++++++++++-
+ 1 file changed, 56 insertions(+), 1 deletion(-)
+
+diff --git a/Source/bmalloc/bmalloc/VMAllocate.h b/Source/bmalloc/bmalloc/VMAllocate.h
+index 036636ceec1..11075238787 100644
+--- a/Source/bmalloc/bmalloc/VMAllocate.h
++++ b/Source/bmalloc/bmalloc/VMAllocate.h
+@@ -39,6 +39,10 @@
+ 
+ #if BOS(WINDOWS)
+ #include <windows.h>
++#elif defined(__AROS__)
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
+ #else
+ #include <sys/mman.h>
+ #include <unistd.h>
+@@ -163,6 +167,14 @@ inline void* tryVMAllocate(size_t vmAlignment, size_t vmSize, VMTag usage = VMTa
+ {
+     vmValidate(vmSize);
+     vmValidate(vmAlignment);
++#if defined(__AROS__)
++    // No mmap on AROS, so trimming a larger mapping is impossible: ask the heap for an aligned block.
++    BUNUSED(usage);
++    void* aligned = aligned_alloc(vmAlignment, vmSize);
++    if (aligned)
++        memset(aligned, 0, vmSize);
++    return aligned;
++#endif
+ 
+     size_t mappedSize = vmAlignment + vmSize;
+     if (mappedSize < vmAlignment || mappedSize < vmSize) // Check for overflow
+@@ -231,7 +243,50 @@ inline void vmAllocatePhysicalPagesSloppy(void* p, size_t size)
+ }
+ 
+ 
+-#if !BOS(WINDOWS)
++#if defined(__AROS__)
++// AROS: no mmap/mprotect/madvise. A "mapping" is a zeroed, page-aligned heap block.
++inline size_t vmPageSize() { return 4096; }
++inline size_t vmPageSizePhysical() { return 4096; }
++
++inline void* tryVMAllocate(size_t vmSize, VMTag usage)
++{
++    BUNUSED(usage);
++    vmValidate(vmSize);
++    void* result = aligned_alloc(vmPageSize(), vmSize);
++    if (!result)
++        return nullptr;
++    memset(result, 0, vmSize);
++    return result;
++}
++
++inline void vmDeallocate(void* p, size_t vmSize)
++{
++    vmValidate(p, vmSize);
++    free(p);
++}
++
++inline void vmRevokePermissions(void* p, size_t vmSize)
++{
++    vmValidate(p, vmSize);
++}
++
++inline void vmZeroAndPurge(void* p, size_t vmSize, VMTag usage)
++{
++    BUNUSED(usage);
++    vmValidate(p, vmSize);
++    memset(p, 0, vmSize);
++}
++
++inline void vmDeallocatePhysicalPages(void* p, size_t vmSize)
++{
++    vmValidatePhysical(p, vmSize);
++}
++
++inline void vmAllocatePhysicalPages(void* p, size_t vmSize)
++{
++    vmValidatePhysical(p, vmSize);
++}
++#elif !BOS(WINDOWS)
+ // POSIX
+ inline size_t vmPageSize()
+ {
+-- 
+2.53.0
+

@@ -1,0 +1,49 @@
+From 6b30e731e0a263f78852f5e610886d873f100cb2 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:32:41 -0800
+Subject: [PATCH 03/24] WTF: AROS CPU time, drop duplicate allocator function
+
+---
+ Source/WTF/wtf/aros/OSAllocatorAROS.cpp | 5 -----
+ Source/WTF/wtf/posix/CPUTimePOSIX.cpp   | 5 +++++
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/Source/WTF/wtf/aros/OSAllocatorAROS.cpp b/Source/WTF/wtf/aros/OSAllocatorAROS.cpp
+index 9c3ef80463f..1b0c28c7bf8 100644
+--- a/Source/WTF/wtf/aros/OSAllocatorAROS.cpp
++++ b/Source/WTF/wtf/aros/OSAllocatorAROS.cpp
+@@ -49,11 +49,6 @@ void* OSAllocator::reserveAndCommit(size_t bytes, Usage usage, bool writable, bo
+     return reserveUncommitted(bytes, usage, writable, executable, jitCageEnabled, includesGuardPages);
+ }
+ 
+-void* OSAllocator::reserveAndCommit(size_t reserveSize, size_t, Usage usage, bool writable, bool executable, bool jitCageEnabled)
+-{
+-    return reserveUncommitted(reserveSize, usage, writable, executable, jitCageEnabled, false);
+-}
+-
+ void OSAllocator::commit(void*, size_t, bool, bool) { }
+ void OSAllocator::decommit(void*, size_t) { }
+ void OSAllocator::hintMemoryNotNeededSoon(void*, size_t) { }
+diff --git a/Source/WTF/wtf/posix/CPUTimePOSIX.cpp b/Source/WTF/wtf/posix/CPUTimePOSIX.cpp
+index 66384038ed5..23373a5590b 100644
+--- a/Source/WTF/wtf/posix/CPUTimePOSIX.cpp
++++ b/Source/WTF/wtf/posix/CPUTimePOSIX.cpp
+@@ -38,10 +38,15 @@ static Seconds NODELETE timevalToSeconds(const struct timeval& value)
+ 
+ std::optional<CPUTime> CPUTime::get()
+ {
++#if defined(__AROS__)
++    // AROS has no getrusage(): clock() is process CPU time; system time is not available.
++    return CPUTime { MonotonicTime::now(), Seconds(static_cast<double>(clock()) / CLOCKS_PER_SEC), Seconds(0) };
++#else
+     struct rusage resource { };
+     int ret = getrusage(RUSAGE_SELF, &resource);
+     ASSERT_UNUSED(ret, !ret);
+     return CPUTime { MonotonicTime::now(), timevalToSeconds(resource.ru_utime), timevalToSeconds(resource.ru_stime) };
++#endif
+ }
+ 
+ Seconds CPUTime::forCurrentThread()
+-- 
+2.53.0
+

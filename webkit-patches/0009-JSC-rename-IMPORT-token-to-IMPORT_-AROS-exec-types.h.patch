@@ -1,0 +1,72 @@
+From 020617375357a8e029b051e7379c8d7b4cf7b3d9 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:56:37 -0800
+Subject: [PATCH 09/24] JSC: rename IMPORT token to IMPORT_ (AROS exec/types.h
+ defines IMPORT as extern)
+
+---
+ Source/JavaScriptCore/parser/Keywords.table | 2 +-
+ Source/JavaScriptCore/parser/Parser.cpp     | 6 +++---
+ Source/JavaScriptCore/parser/ParserTokens.h | 2 +-
+ 3 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/Source/JavaScriptCore/parser/Keywords.table b/Source/JavaScriptCore/parser/Keywords.table
+index eeb3a51ba4a..11e19f05e81 100644
+--- a/Source/JavaScriptCore/parser/Keywords.table
++++ b/Source/JavaScriptCore/parser/Keywords.table
+@@ -44,7 +44,7 @@ yield	YIELD
+ # Reserved for future use.
+ enum            RESERVED
+ export          EXPORT_
+-import          IMPORT
++import          IMPORT_
+ 
+ # Reserved for future use in strict code.
+ implements      RESERVED_IF_STRICT
+diff --git a/Source/JavaScriptCore/parser/Parser.cpp b/Source/JavaScriptCore/parser/Parser.cpp
+index 52c169f576b..50e819daf7d 100644
+--- a/Source/JavaScriptCore/parser/Parser.cpp
++++ b/Source/JavaScriptCore/parser/Parser.cpp
+@@ -468,7 +468,7 @@ template <class TreeBuilder> TreeSourceElements Parser<LexerType>::parseModuleSo
+                 recordPauseLocation(context.breakpointLocation(statement));
+             break;
+ 
+-        case IMPORT: {
++        case IMPORT_: {
+             SavePoint savePoint = createSavePoint(context);
+             next();
+             bool isImportDeclaration = !match(OPENPAREN) && !match(DOT);
+@@ -3827,7 +3827,7 @@ template <typename LexerType>
+ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseImportDeclaration(TreeBuilder& context)
+ {
+     // http://www.ecma-international.org/ecma-262/6.0/#sec-imports
+-    ASSERT(match(IMPORT));
++    ASSERT(match(IMPORT_));
+     JSTokenLocation importLocation(tokenLocation());
+     next();
+ 
+@@ -5419,7 +5419,7 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseMemberExpres
+ 
+     bool baseIsSuper = match(SUPER);
+     bool previousBaseWasSuper = false;
+-    bool baseIsImport = match(IMPORT);
++    bool baseIsImport = match(IMPORT_);
+     bool baseIsAsyncKeyword = false;
+ 
+     if (newCount && consume(DOT)) {
+diff --git a/Source/JavaScriptCore/parser/ParserTokens.h b/Source/JavaScriptCore/parser/ParserTokens.h
+index 763879468cc..a6bac1d913e 100644
+--- a/Source/JavaScriptCore/parser/ParserTokens.h
++++ b/Source/JavaScriptCore/parser/ParserTokens.h
+@@ -89,7 +89,7 @@ enum JSTokenType {
+     FINALLY,
+     DEBUGGER,
+     ELSE,
+-    IMPORT,
++    IMPORT_,
+     EXPORT_,
+     CLASSTOKEN,
+     EXTENDS,
+-- 
+2.53.0
+

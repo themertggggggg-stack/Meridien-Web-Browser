@@ -1,0 +1,42 @@
+From 61d1d119ec673638f97e74f5cf59dddd8359a747 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 17:54:01 -0800
+Subject: [PATCH 13/24] WTF: AROS has no memmem; simdutf C header must not
+ macro char16_t in C++
+
+---
+ Source/WTF/wtf/PlatformHave.h             | 2 +-
+ Source/WTF/wtf/simdutf/simdutf_impl.cpp.h | 4 +++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/Source/WTF/wtf/PlatformHave.h b/Source/WTF/wtf/PlatformHave.h
+index 2776e4f9bd0..c625aee694c 100644
+--- a/Source/WTF/wtf/PlatformHave.h
++++ b/Source/WTF/wtf/PlatformHave.h
+@@ -438,7 +438,7 @@
+ #define HAVE_STACK_BOUNDS_FOR_NEW_THREAD 1
+ #endif
+ 
+-#if !OS(WINDOWS) && !PLATFORM(PLAYSTATION)
++#if !OS(WINDOWS) && !PLATFORM(PLAYSTATION) && !defined(__AROS__)
+ #define HAVE_MEMMEM 1
+ #endif
+ 
+diff --git a/Source/WTF/wtf/simdutf/simdutf_impl.cpp.h b/Source/WTF/wtf/simdutf/simdutf_impl.cpp.h
+index 52fcda760bb..2cffc6e911e 100644
+--- a/Source/WTF/wtf/simdutf/simdutf_impl.cpp.h
++++ b/Source/WTF/wtf/simdutf/simdutf_impl.cpp.h
+@@ -67188,7 +67188,9 @@ simdutf_warn_unused size_t implementation::binary_length_from_base64(
+ #include <stdbool.h>
+ #include <stdint.h>
+ 
+-#ifdef __has_include
++#ifdef __cplusplus
++  // char16_t and char32_t are keywords in C++; no <uchar.h> is needed (AROS has none).
++#elif defined(__has_include)
+   #if __has_include(<uchar.h>)
+     #include <uchar.h>
+   #else // __has_include(<uchar.h>)
+-- 
+2.53.0
+

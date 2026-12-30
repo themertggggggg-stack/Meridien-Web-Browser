@@ -1,0 +1,27 @@
+From 73bdb84795742bec8676bcba54ee5cab5435e5be Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:34:20 -0800
+Subject: [PATCH 05/24] WTF: AROS finalizeMappedFileData
+
+---
+ Source/WTF/wtf/FileSystem.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Source/WTF/wtf/FileSystem.cpp b/Source/WTF/wtf/FileSystem.cpp
+index 9cfcb94c157..374ba77ddbb 100644
+--- a/Source/WTF/wtf/FileSystem.cpp
++++ b/Source/WTF/wtf/FileSystem.cpp
+@@ -378,6 +378,10 @@ void finalizeMappedFileData(MappedFileData& mappedFileData, size_t bytesSize)
+     DWORD oldProtection;
+     VirtualProtect(map, bytesSize, FILE_MAP_READ, &oldProtection);
+     FlushViewOfFile(map, bytesSize);
++#elif defined(__AROS__)
++    // No memory-mapped files on AROS: nothing to protect or flush.
++    UNUSED_PARAM(map);
++    UNUSED_PARAM(bytesSize);
+ #else
+     // Drop the write permission.
+     mprotect(map, bytesSize, PROT_READ);
+-- 
+2.53.0
+

@@ -1,0 +1,28 @@
+From a303b0611980ee090495fe27bdbbde7ee6a72b87 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:54:11 -0800
+Subject: [PATCH 08/24] cmake: no PIC on AROS
+
+---
+ Source/cmake/WebKitCommon.cmake | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/Source/cmake/WebKitCommon.cmake b/Source/cmake/WebKitCommon.cmake
+index d96e1850360..ee2bc86a496 100644
+--- a/Source/cmake/WebKitCommon.cmake
++++ b/Source/cmake/WebKitCommon.cmake
+@@ -228,7 +228,10 @@ if (NOT HAS_RUN_WEBKIT_COMMON)
+     set(WebKit_LIBRARY_TYPE SHARED)
+     set(WebCoreTestSupport_LIBRARY_TYPE STATIC)
+ 
+-    set(CMAKE_POSITION_INDEPENDENT_CODE True)
++    # AROS executables are not position independent (no GOT).
++    if (NOT CMAKE_SYSTEM_NAME STREQUAL "AROS")
++        set(CMAKE_POSITION_INDEPENDENT_CODE True)
++    endif ()
+ 
+     # -----------------------------------------------------------------------------
+     # Install JavaScript shell
+-- 
+2.53.0
+

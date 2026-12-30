@@ -1,0 +1,63 @@
+From f3905fb20bdeddf3da89a4330954e01e8656de14 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 18:06:02 -0800
+Subject: [PATCH 20/24] jsc shell: finish Message rename
+
+---
+ Source/JavaScriptCore/jsc.cpp | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/Source/JavaScriptCore/jsc.cpp b/Source/JavaScriptCore/jsc.cpp
+index 5a595f632f7..ad2c6684a4f 100644
+--- a/Source/JavaScriptCore/jsc.cpp
++++ b/Source/JavaScriptCore/jsc.cpp
+@@ -261,8 +261,8 @@ public:
+     Worker(Workers&, bool isMain);
+     ~Worker();
+     
+-    void enqueue(const AbstractLocker&, RefPtr<Message>);
+-    RefPtr<Message> dequeue();
++    void enqueue(const AbstractLocker&, RefPtr<JSCShellMessage>);
++    RefPtr<JSCShellMessage> dequeue();
+     bool NODELETE isMain() const { return m_isMain; }
+ 
+     static Worker& current();
+@@ -2364,7 +2364,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCallerIsBBQOrOMGCompiled, (JSGlobalObject* glob
+     RELEASE_ASSERT_NOT_REACHED();
+ }
+ 
+-Message::Message(Content&& contents, int32_t index)
++JSCShellMessage::JSCShellMessage(Content&& contents, int32_t index)
+     : m_contents(WTF::move(contents))
+     , m_index(index)
+ {
+@@ -2703,7 +2703,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentBroadcast, (JSGlobalObject* globalOb
+                 ArrayBuffer* nativeBuffer = jsBuffer->impl();
+                 ArrayBufferContents contents;
+                 nativeBuffer->transferTo(vm, contents); // "transferTo" means "share" if the buffer is shared.
+-                RefPtr<Message> message = adoptRef(new Message(WTF::move(contents), index));
++                RefPtr<JSCShellMessage> message = adoptRef(new JSCShellMessage(WTF::move(contents), index));
+                 worker.enqueue(locker, message);
+             });
+         return JSValue::encode(jsUndefined());
+@@ -2715,7 +2715,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentBroadcast, (JSGlobalObject* globalOb
+         Workers::singleton().broadcast(
+             [&] (const AbstractLocker& locker, Worker& worker) {
+                 RefPtr<SharedArrayBufferContents> contents { memory->memory().shared() };
+-                RefPtr<Message> message = adoptRef(new Message(WTF::move(contents), index));
++                RefPtr<JSCShellMessage> message = adoptRef(new JSCShellMessage(WTF::move(contents), index));
+                 worker.enqueue(locker, message);
+             });
+         return JSValue::encode(jsUndefined());
+@@ -2725,7 +2725,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentBroadcast, (JSGlobalObject* globalOb
+         Workers::singleton().broadcast(
+             [&] (const AbstractLocker& locker, Worker& worker) {
+                 RefPtr<Wasm::Module> module { &jsModule->module() };
+-                RefPtr<Message> message = adoptRef(new Message(WTF::move(module), index));
++                RefPtr<JSCShellMessage> message = adoptRef(new JSCShellMessage(WTF::move(module), index));
+                 worker.enqueue(locker, message);
+             });
+         return JSValue::encode(jsUndefined());
+-- 
+2.53.0
+

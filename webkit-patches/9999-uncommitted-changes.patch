@@ -1,0 +1,648 @@
+diff --git a/Source/WebCore/PlatformSanpOS.cmake b/Source/WebCore/PlatformSanpOS.cmake
+index 98a67d3db08..06189f2d573 100644
+--- a/Source/WebCore/PlatformSanpOS.cmake
++++ b/Source/WebCore/PlatformSanpOS.cmake
+@@ -24,6 +24,7 @@ set(WebCore_LIBRARIES ${WebCore_LIBRARIES})
+ list(APPEND WebCore_SOURCES
+     platform/aros/SharedMemoryAROS.cpp
+     platform/network/aros/SocketSelectAROS.cpp
++    platform/network/ResourceHandleSanp.cpp
+ )
+ 
+ list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
+diff --git a/Source/WebCore/loader/EmptyClients.cpp b/Source/WebCore/loader/EmptyClients.cpp
+index 86b35dfd134..88489451843 100644
+--- a/Source/WebCore/loader/EmptyClients.cpp
++++ b/Source/WebCore/loader/EmptyClients.cpp
+@@ -280,7 +280,7 @@ class EmptyEditorClient final : public EditorClient {
+     WTF_MAKE_TZONE_ALLOCATED(EmptyEditorClient);
+     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(EmptyEditorClient);
+ private:
+-    bool NODELETE shouldDeleteRange(const std::optional<SimpleRange>&) final { return false; }
++    bool NODELETE shouldDeleteRange(const std::optional<SimpleRange>&) final { return true; }
+     bool NODELETE smartInsertDeleteEnabled() final { return false; }
+     bool NODELETE isSelectTrailingWhitespaceEnabled() const final { return false; }
+     bool NODELETE isContinuousSpellCheckingEnabled() final { return false; }
+@@ -289,13 +289,13 @@ private:
+     void NODELETE toggleGrammarChecking() final { }
+     int NODELETE spellCheckerDocumentTag() final { return -1; }
+ 
+-    bool NODELETE shouldBeginEditing(const SimpleRange&) final { return false; }
+-    bool NODELETE shouldEndEditing(const SimpleRange&) final { return false; }
+-    bool NODELETE shouldInsertNode(Node&, const std::optional<SimpleRange>&, EditorInsertAction) final { return false; }
+-    bool NODELETE shouldInsertText(const String&, const std::optional<SimpleRange>&, EditorInsertAction) final { return false; }
+-    bool NODELETE shouldChangeSelectedRange(const std::optional<SimpleRange>&, const std::optional<SimpleRange>&, Affinity, bool) final { return false; }
++    bool NODELETE shouldBeginEditing(const SimpleRange&) final { return true; }
++    bool NODELETE shouldEndEditing(const SimpleRange&) final { return true; }
++    bool NODELETE shouldInsertNode(Node&, const std::optional<SimpleRange>&, EditorInsertAction) final { return true; }
++    bool NODELETE shouldInsertText(const String&, const std::optional<SimpleRange>&, EditorInsertAction) final { return true; }
++    bool NODELETE shouldChangeSelectedRange(const std::optional<SimpleRange>&, const std::optional<SimpleRange>&, Affinity, bool) final { return true; }
+ 
+-    bool NODELETE shouldApplyStyle(const StyleProperties&, const std::optional<SimpleRange>&) final { return false; }
++    bool NODELETE shouldApplyStyle(const StyleProperties&, const std::optional<SimpleRange>&) final { return true; }
+     void NODELETE didApplyStyle() final { }
+     bool NODELETE shouldMoveRangeAfterDelete(const SimpleRange&, const SimpleRange&) final { return false; }
+ 
+diff --git a/Source/WebCore/loader/EmptyFrameLoaderClient.h b/Source/WebCore/loader/EmptyFrameLoaderClient.h
+index d5c2330d24f..99f245fbe9a 100644
+--- a/Source/WebCore/loader/EmptyFrameLoaderClient.h
++++ b/Source/WebCore/loader/EmptyFrameLoaderClient.h
+@@ -40,170 +40,170 @@ private:
+     Ref<DocumentLoader> createDocumentLoader(ResourceRequest&&, SubstituteData&&, ResourceRequest&&) override;
+     Ref<DocumentLoader> createDocumentLoader(ResourceRequest&&, SubstituteData&&) override;
+ 
+-    bool NODELETE hasWebView() const final;
++    bool NODELETE hasWebView() const override;
+ 
+-    void NODELETE makeRepresentation(DocumentLoader*) final;
++    void NODELETE makeRepresentation(DocumentLoader*) override;
+ 
+ #if PLATFORM(IOS_FAMILY)
+-    bool forceLayoutOnRestoreFromBackForwardCache() final;
++    bool forceLayoutOnRestoreFromBackForwardCache() override;
+ #endif
+ 
+-    void NODELETE forceLayoutForNonHTML() final;
++    void NODELETE forceLayoutForNonHTML() override;
+ 
+-    void NODELETE setCopiesOnScroll() final;
++    void NODELETE setCopiesOnScroll() override;
+ 
+-    void NODELETE detachedFromParent2() final;
+-    void NODELETE detachedFromParent3() final;
++    void NODELETE detachedFromParent2() override;
++    void NODELETE detachedFromParent3() override;
+ 
+-    void NODELETE convertMainResourceLoadToDownload(DocumentLoader*, const ResourceRequest&, const ResourceResponse&) final;
++    void NODELETE convertMainResourceLoadToDownload(DocumentLoader*, const ResourceRequest&, const ResourceResponse&) override;
+ 
+-    void NODELETE assignIdentifierToInitialRequest(ResourceLoaderIdentifier, DocumentLoader*, const ResourceRequest&) final;
++    void NODELETE assignIdentifierToInitialRequest(ResourceLoaderIdentifier, DocumentLoader*, const ResourceRequest&) override;
+     bool NODELETE shouldUseCredentialStorage(DocumentLoader*, ResourceLoaderIdentifier) override;
+-    void NODELETE dispatchWillSendRequest(DocumentLoader*, ResourceLoaderIdentifier, ResourceRequest&, const ResourceResponse&) final;
+-    void NODELETE dispatchDidReceiveAuthenticationChallenge(DocumentLoader*, ResourceLoaderIdentifier, const AuthenticationChallenge&) final;
++    void NODELETE dispatchWillSendRequest(DocumentLoader*, ResourceLoaderIdentifier, ResourceRequest&, const ResourceResponse&) override;
++    void NODELETE dispatchDidReceiveAuthenticationChallenge(DocumentLoader*, ResourceLoaderIdentifier, const AuthenticationChallenge&) override;
+ #if USE(PROTECTION_SPACE_AUTH_CALLBACK)
+-    bool NODELETE canAuthenticateAgainstProtectionSpace(DocumentLoader*, ResourceLoaderIdentifier, const ProtectionSpace&) final;
++    bool NODELETE canAuthenticateAgainstProtectionSpace(DocumentLoader*, ResourceLoaderIdentifier, const ProtectionSpace&) override;
+ #endif
+ 
+ #if PLATFORM(IOS_FAMILY)
+-    RetainPtr<CFDictionaryRef> connectionProperties(DocumentLoader*, ResourceLoaderIdentifier) final;
++    RetainPtr<CFDictionaryRef> connectionProperties(DocumentLoader*, ResourceLoaderIdentifier) override;
+ #endif
+ 
+-    void NODELETE dispatchDidReceiveResponse(DocumentLoader*, ResourceLoaderIdentifier, const ResourceResponse&) final;
+-    void NODELETE dispatchDidReceiveContentLength(DocumentLoader*, ResourceLoaderIdentifier, int) final;
+-    void NODELETE dispatchDidFinishLoading(DocumentLoader*, ResourceLoaderIdentifier) final;
++    void NODELETE dispatchDidReceiveResponse(DocumentLoader*, ResourceLoaderIdentifier, const ResourceResponse&) override;
++    void NODELETE dispatchDidReceiveContentLength(DocumentLoader*, ResourceLoaderIdentifier, int) override;
++    void NODELETE dispatchDidFinishLoading(DocumentLoader*, ResourceLoaderIdentifier) override;
+ #if ENABLE(DATA_DETECTION)
+-    void NODELETE dispatchDidFinishDataDetection(NSArray *) final;
++    void NODELETE dispatchDidFinishDataDetection(NSArray *) override;
+ #endif
+-    void NODELETE dispatchDidFailLoading(DocumentLoader*, ResourceLoaderIdentifier, const ResourceError&) final;
+-    bool NODELETE dispatchDidLoadResourceFromMemoryCache(DocumentLoader*, const ResourceRequest&, const ResourceResponse&, int) final;
+-
+-    void NODELETE dispatchDidDispatchOnloadEvents() final;
+-    void NODELETE dispatchDidReceiveServerRedirectForProvisionalLoad() final;
+-    void NODELETE dispatchDidCancelClientRedirect() final;
+-    void dispatchWillPerformClientRedirect(const URL&, double, WallTime, LockBackForwardList) final;
+-    void NODELETE dispatchDidChangeLocationWithinPage() final;
+-    void NODELETE dispatchDidPushStateWithinPage() final;
+-    void NODELETE dispatchDidReplaceStateWithinPage() final;
+-    void NODELETE dispatchDidPopStateWithinPage() final;
+-    void NODELETE dispatchWillClose() final;
+-    void NODELETE dispatchDidStartProvisionalLoad() final;
+-    void NODELETE dispatchDidReceiveTitle(const StringWithDirection&) final;
+-    void NODELETE dispatchDidCommitLoad(std::optional<HasInsecureContent>, std::optional<UsedLegacyTLS>, std::optional<WasPrivateRelayed>) final;
+-    void NODELETE dispatchDidFailProvisionalLoad(const ResourceError&, WillContinueLoading, WillInternallyHandleFailure) final;
+-    void NODELETE dispatchDidFailLoad(const ResourceError&) final;
+-    void NODELETE dispatchDidFinishDocumentLoad() final;
+-    void NODELETE dispatchDidFinishLoad() final;
+-    void NODELETE dispatchDidReachLayoutMilestone(OptionSet<LayoutMilestone>) final;
+-    void NODELETE dispatchDidReachVisuallyNonEmptyState() final;
+-
+-    LocalFrame* NODELETE dispatchCreatePage(const NavigationAction&, NewFrameOpenerPolicy, const String&) final;
+-    void NODELETE dispatchShow() final;
+-
+-    void NODELETE dispatchDecidePolicyForResponse(const ResourceResponse&, const ResourceRequest&, const String&, FramePolicyFunction&&) final;
+-    void NODELETE dispatchDecidePolicyForNewWindowAction(const NavigationAction&, const ResourceRequest&, FormState*, const String&, std::optional<HitTestResult>&&, FramePolicyFunction&&) final;
+-    void NODELETE dispatchDecidePolicyForNavigationAction(const NavigationAction&, const ResourceRequest&, const ResourceResponse& redirectResponse, FormState*, const String&, std::optional<NavigationIdentifier>, std::optional<HitTestResult>&&, bool, NavigationUpgradeToHTTPSBehavior, SandboxFlags, PolicyDecisionMode, FramePolicyFunction&&) final;
+-    void NODELETE updateSandboxFlags(SandboxFlags) final;
+-    void NODELETE updateOpener(std::optional<FrameIdentifier>) final;
+-    void setPrinting(bool, FloatSize, FloatSize, float, AdjustViewSize) final;
+-    void NODELETE cancelPolicyCheck() final;
+-
+-    void NODELETE dispatchUnableToImplementPolicy(const ResourceError&) final;
+-
+-    void NODELETE dispatchWillSendSubmitEvent(Ref<FormState>&&) final;
+-    void dispatchWillSubmitForm(FormState&, URL&& requestURL, String&& method, CompletionHandler<void()>&&) final;
+-
+-    void NODELETE revertToProvisionalState(DocumentLoader*) final;
+-    void NODELETE setMainDocumentError(DocumentLoader*, const ResourceError&) final;
+-
+-    void NODELETE setMainFrameDocumentReady(bool) final;
+-
+-    void NODELETE startDownload(const ResourceRequest&, const String&, FromDownloadAttribute = FromDownloadAttribute::No) final;
+-
+-    void NODELETE willChangeTitle(DocumentLoader*) final;
+-    void NODELETE didChangeTitle(DocumentLoader*) final;
+-
+-    void NODELETE willReplaceMultipartContent() final;
+-    void NODELETE didReplaceMultipartContent() final;
+-
+-    void NODELETE committedLoad(DocumentLoader*, const SharedBuffer&) final;
+-    void NODELETE finishedLoading(DocumentLoader*) final;
+-
+-    void NODELETE loadStorageAccessQuirksIfNeeded() final;
+-
+-    bool NODELETE shouldFallBack(const ResourceError&) const final;
+-
+-    bool NODELETE canHandleRequest(const ResourceRequest&) const final;
+-    bool NODELETE canShowMIMEType(const String&) const final;
+-    bool NODELETE canShowMIMETypeAsHTML(const String&) const final;
+-    bool NODELETE representationExistsForURLScheme(StringView) const final;
+-    String NODELETE generatedMIMETypeForURLScheme(StringView) const final;
+-
+-    void NODELETE frameLoadCompleted() final;
+-    void NODELETE restoreViewState() final;
+-    void NODELETE provisionalLoadStarted() final;
+-    void NODELETE didFinishLoad() final;
+-    void NODELETE prepareForDataSourceReplacement() final;
+-
+-    void NODELETE updateCachedDocumentLoader(DocumentLoader&) final;
+-    void NODELETE setTitle(const StringWithDirection&, const URL&) final;
++    void NODELETE dispatchDidFailLoading(DocumentLoader*, ResourceLoaderIdentifier, const ResourceError&) override;
++    bool NODELETE dispatchDidLoadResourceFromMemoryCache(DocumentLoader*, const ResourceRequest&, const ResourceResponse&, int) override;
++
++    void NODELETE dispatchDidDispatchOnloadEvents() override;
++    void NODELETE dispatchDidReceiveServerRedirectForProvisionalLoad() override;
++    void NODELETE dispatchDidCancelClientRedirect() override;
++    void dispatchWillPerformClientRedirect(const URL&, double, WallTime, LockBackForwardList) override;
++    void NODELETE dispatchDidChangeLocationWithinPage() override;
++    void NODELETE dispatchDidPushStateWithinPage() override;
++    void NODELETE dispatchDidReplaceStateWithinPage() override;
++    void NODELETE dispatchDidPopStateWithinPage() override;
++    void NODELETE dispatchWillClose() override;
++    void NODELETE dispatchDidStartProvisionalLoad() override;
++    void NODELETE dispatchDidReceiveTitle(const StringWithDirection&) override;
++    void NODELETE dispatchDidCommitLoad(std::optional<HasInsecureContent>, std::optional<UsedLegacyTLS>, std::optional<WasPrivateRelayed>) override;
++    void NODELETE dispatchDidFailProvisionalLoad(const ResourceError&, WillContinueLoading, WillInternallyHandleFailure) override;
++    void NODELETE dispatchDidFailLoad(const ResourceError&) override;
++    void NODELETE dispatchDidFinishDocumentLoad() override;
++    void NODELETE dispatchDidFinishLoad() override;
++    void NODELETE dispatchDidReachLayoutMilestone(OptionSet<LayoutMilestone>) override;
++    void NODELETE dispatchDidReachVisuallyNonEmptyState() override;
++
++    LocalFrame* NODELETE dispatchCreatePage(const NavigationAction&, NewFrameOpenerPolicy, const String&) override;
++    void NODELETE dispatchShow() override;
++
++    void NODELETE dispatchDecidePolicyForResponse(const ResourceResponse&, const ResourceRequest&, const String&, FramePolicyFunction&&) override;
++    void NODELETE dispatchDecidePolicyForNewWindowAction(const NavigationAction&, const ResourceRequest&, FormState*, const String&, std::optional<HitTestResult>&&, FramePolicyFunction&&) override;
++    void NODELETE dispatchDecidePolicyForNavigationAction(const NavigationAction&, const ResourceRequest&, const ResourceResponse& redirectResponse, FormState*, const String&, std::optional<NavigationIdentifier>, std::optional<HitTestResult>&&, bool, NavigationUpgradeToHTTPSBehavior, SandboxFlags, PolicyDecisionMode, FramePolicyFunction&&) override;
++    void NODELETE updateSandboxFlags(SandboxFlags) override;
++    void NODELETE updateOpener(std::optional<FrameIdentifier>) override;
++    void setPrinting(bool, FloatSize, FloatSize, float, AdjustViewSize) override;
++    void NODELETE cancelPolicyCheck() override;
++
++    void NODELETE dispatchUnableToImplementPolicy(const ResourceError&) override;
++
++    void NODELETE dispatchWillSendSubmitEvent(Ref<FormState>&&) override;
++    void dispatchWillSubmitForm(FormState&, URL&& requestURL, String&& method, CompletionHandler<void()>&&) override;
++
++    void NODELETE revertToProvisionalState(DocumentLoader*) override;
++    void NODELETE setMainDocumentError(DocumentLoader*, const ResourceError&) override;
++
++    void NODELETE setMainFrameDocumentReady(bool) override;
++
++    void NODELETE startDownload(const ResourceRequest&, const String&, FromDownloadAttribute = FromDownloadAttribute::No) override;
++
++    void NODELETE willChangeTitle(DocumentLoader*) override;
++    void NODELETE didChangeTitle(DocumentLoader*) override;
++
++    void NODELETE willReplaceMultipartContent() override;
++    void NODELETE didReplaceMultipartContent() override;
++
++    void NODELETE committedLoad(DocumentLoader*, const SharedBuffer&) override;
++    void NODELETE finishedLoading(DocumentLoader*) override;
++
++    void NODELETE loadStorageAccessQuirksIfNeeded() override;
++
++    bool NODELETE shouldFallBack(const ResourceError&) const override;
++
++    bool NODELETE canHandleRequest(const ResourceRequest&) const override;
++    bool NODELETE canShowMIMEType(const String&) const override;
++    bool NODELETE canShowMIMETypeAsHTML(const String&) const override;
++    bool NODELETE representationExistsForURLScheme(StringView) const override;
++    String NODELETE generatedMIMETypeForURLScheme(StringView) const override;
++
++    void NODELETE frameLoadCompleted() override;
++    void NODELETE restoreViewState() override;
++    void NODELETE provisionalLoadStarted() override;
++    void NODELETE didFinishLoad() override;
++    void NODELETE prepareForDataSourceReplacement() override;
++
++    void NODELETE updateCachedDocumentLoader(DocumentLoader&) override;
++    void NODELETE setTitle(const StringWithDirection&, const URL&) override;
+ 
+     String NODELETE userAgent(const URL&) const override;
+ 
+-    void NODELETE savePlatformDataToCachedFrame(CachedFrame*) final;
+-    void NODELETE transitionToCommittedFromCachedFrame(CachedFrame*) final;
++    void NODELETE savePlatformDataToCachedFrame(CachedFrame*) override;
++    void NODELETE transitionToCommittedFromCachedFrame(CachedFrame*) override;
+ #if PLATFORM(IOS_FAMILY)
+-    void didRestoreFrameHierarchyForCachedFrame() final;
++    void didRestoreFrameHierarchyForCachedFrame() override;
+ #endif
+-    void NODELETE transitionToCommittedForNewPage(InitializingIframe) final;
++    void NODELETE transitionToCommittedForNewPage(InitializingIframe) override;
+ 
+-    void NODELETE didRestoreFromBackForwardCache() final;
++    void NODELETE didRestoreFromBackForwardCache() override;
+ 
+-    void NODELETE updateGlobalHistory() final;
+-    void NODELETE updateGlobalHistoryRedirectLinks() final;
+-    ShouldGoToHistoryItem NODELETE shouldGoToHistoryItem(HistoryItem&, IsSameDocumentNavigation) const final;
+-    bool NODELETE supportsAsyncShouldGoToHistoryItem() const final;
+-    void NODELETE shouldGoToHistoryItemAsync(HistoryItem&, CompletionHandler<void(ShouldGoToHistoryItem)>&&) const final;
+-    void NODELETE dispatchGoToBackForwardItemAtIndex(int steps) final;
+-    void NODELETE dispatchEnqueueHistoryTraversalDelta(int delta) final;
++    void NODELETE updateGlobalHistory() override;
++    void NODELETE updateGlobalHistoryRedirectLinks() override;
++    ShouldGoToHistoryItem NODELETE shouldGoToHistoryItem(HistoryItem&, IsSameDocumentNavigation) const override;
++    bool NODELETE supportsAsyncShouldGoToHistoryItem() const override;
++    void NODELETE shouldGoToHistoryItemAsync(HistoryItem&, CompletionHandler<void(ShouldGoToHistoryItem)>&&) const override;
++    void NODELETE dispatchGoToBackForwardItemAtIndex(int steps) override;
++    void NODELETE dispatchEnqueueHistoryTraversalDelta(int delta) override;
+ 
+-    void NODELETE saveViewStateToItem(HistoryItem&) final;
+-    bool NODELETE canCachePage() const final;
+-    RefPtr<LocalFrame> createFrame(const AtomString&, HTMLFrameOwnerElement&) final;
+-    RefPtr<Widget> createPlugin(HTMLPlugInElement&, const URL&, const Vector<AtomString>&, const Vector<AtomString>&, const String&, bool) final;
++    void NODELETE saveViewStateToItem(HistoryItem&) override;
++    bool NODELETE canCachePage() const override;
++    RefPtr<LocalFrame> createFrame(const AtomString&, HTMLFrameOwnerElement&) override;
++    RefPtr<Widget> createPlugin(HTMLPlugInElement&, const URL&, const Vector<AtomString>&, const Vector<AtomString>&, const String&, bool) override;
+ 
+-    ObjectContentType NODELETE objectContentType(const URL&, const String&) final;
+-    AtomString NODELETE overrideMediaType() const final;
++    ObjectContentType NODELETE objectContentType(const URL&, const String&) override;
++    AtomString NODELETE overrideMediaType() const override;
+ 
+-    void NODELETE redirectDataToPlugin(Widget&) final;
+-    void NODELETE dispatchDidClearWindowObjectInWorld(DOMWrapperWorld&) final;
++    void NODELETE redirectDataToPlugin(Widget&) override;
++    void NODELETE dispatchDidClearWindowObjectInWorld(DOMWrapperWorld&) override;
+ 
+ #if PLATFORM(COCOA)
+-    RemoteAXObjectRef NODELETE accessibilityRemoteObject() final;
+-    IntPoint NODELETE accessibilityRemoteFrameOffset() final;
++    RemoteAXObjectRef NODELETE accessibilityRemoteObject() override;
++    IntPoint NODELETE accessibilityRemoteFrameOffset() override;
+ #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+-    void NODELETE setIsolatedTree(Ref<WebCore::AXIsolatedTree>&&) final;
+-    RefPtr<WebCore::AXIsolatedTree> isolatedTree() const final;
++    void NODELETE setIsolatedTree(Ref<WebCore::AXIsolatedTree>&&) override;
++    RefPtr<WebCore::AXIsolatedTree> isolatedTree() const override;
+ #endif
+-    void willCacheResponse(DocumentLoader*, ResourceLoaderIdentifier, NSCachedURLResponse *, CompletionHandler<void(NSCachedURLResponse *)>&&) const final;
++    void willCacheResponse(DocumentLoader*, ResourceLoaderIdentifier, NSCachedURLResponse *, CompletionHandler<void(NSCachedURLResponse *)>&&) const override;
+ #endif
+ 
+-    Ref<FrameNetworkingContext> createNetworkingContext() final;
++    Ref<FrameNetworkingContext> createNetworkingContext() override;
+ 
+     bool NODELETE isEmptyFrameLoaderClient() const override;
+-    void NODELETE prefetchDNS(const String&) final;
+-    void sendH2Ping(const URL&, CompletionHandler<void(Expected<Seconds, ResourceError>&&)>&&) final;
++    void NODELETE prefetchDNS(const String&) override;
++    void sendH2Ping(const URL&, CompletionHandler<void(Expected<Seconds, ResourceError>&&)>&&) override;
+ 
+ #if USE(QUICK_LOOK)
+-    RefPtr<LegacyPreviewLoaderClient> createPreviewLoaderClient(const String&, const String&) final;
++    RefPtr<LegacyPreviewLoaderClient> createPreviewLoaderClient(const String&, const String&) override;
+ #endif
+ 
+-    bool NODELETE hasFrameSpecificStorageAccess() final;
+-    void NODELETE revokeFrameSpecificStorageAccess() final;
++    bool NODELETE hasFrameSpecificStorageAccess() override;
++    void NODELETE revokeFrameSpecificStorageAccess() override;
+ 
+-    void NODELETE dispatchLoadEventToOwnerElementInAnotherProcess() final;
++    void NODELETE dispatchLoadEventToOwnerElementInAnotherProcess() override;
+ 
+-    RefPtr<HistoryItem> createHistoryItemTree(bool, BackForwardItemIdentifier) const final;
++    RefPtr<HistoryItem> createHistoryItemTree(bool, BackForwardItemIdentifier) const override;
+ };
+ 
+ } // namespace WebCore
+diff --git a/Source/WebCore/platform/network/ResourceHandle.cpp b/Source/WebCore/platform/network/ResourceHandle.cpp
+index ebbc2e4ab71..0df0decc617 100644
+--- a/Source/WebCore/platform/network/ResourceHandle.cpp
++++ b/Source/WebCore/platform/network/ResourceHandle.cpp
+@@ -309,7 +309,7 @@ void ResourceHandle::setDefersLoading(bool defers)
+     platformSetDefersLoading(defers);
+ }
+ 
+-#if USE(SOUP) || USE(CURL)
++#if (USE(SOUP) || USE(CURL)) && !PLATFORM(SANPOS)
+ ResourceHandleInternal::~ResourceHandleInternal() = default;
+ 
+ ResourceHandle::~ResourceHandle()
+diff --git a/Source/WebCore/platform/network/ResourceHandle.h b/Source/WebCore/platform/network/ResourceHandle.h
+index 74f0165e975..60869f9bd07 100644
+--- a/Source/WebCore/platform/network/ResourceHandle.h
++++ b/Source/WebCore/platform/network/ResourceHandle.h
+@@ -206,6 +206,9 @@ private:
+ #endif
+ 
+     friend class ResourceHandleInternal;
++#if PLATFORM(SANPOS)
++    friend class SanpCurlDelegate;
++#endif
+     std::unique_ptr<ResourceHandleInternal> d;
+ };
+ 
+diff --git a/Source/WebCore/platform/network/ResourceHandleInternal.h b/Source/WebCore/platform/network/ResourceHandleInternal.h
+index ca9d10d8489..d66fa63613a 100644
+--- a/Source/WebCore/platform/network/ResourceHandleInternal.h
++++ b/Source/WebCore/platform/network/ResourceHandleInternal.h
+@@ -46,6 +46,10 @@ typedef const struct __CFURLStorageSession* CFURLStorageSessionRef;
+ // Cocoa-exception-free (either simple Foundation classes or
+ // WebCoreResourceLoaderImp which avoids doing work in dealloc).
+ 
++#if PLATFORM(SANPOS)
++#include "SanpCurlDelegate.h"
++#endif
++
+ namespace WebCore {
+ 
+ DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ResourceHandleInternal);
+@@ -105,6 +109,10 @@ public:
+     Timer m_failureTimer;
+     RefPtr<SecurityOrigin> m_sourceOrigin;
+ 
++#if PLATFORM(SANPOS)
++    RefPtr<SanpCurlDelegate> m_delegate;
++#endif
++
+     int status { 0 };
+ 
+     uint16_t m_redirectCount { 0 };
+diff --git a/Source/WebCore/platform/network/aros/SocketSelectAROS.cpp b/Source/WebCore/platform/network/aros/SocketSelectAROS.cpp
+index 4b500c5c779..26995d2de69 100644
+--- a/Source/WebCore/platform/network/aros/SocketSelectAROS.cpp
++++ b/Source/WebCore/platform/network/aros/SocketSelectAROS.cpp
+@@ -11,3 +11,27 @@ extern "C" int arosSelect(int nfds, fd_set* readfds, fd_set* writefds, fd_set* e
+ {
+     return WaitSelect(nfds, readfds, writefds, exceptfds, timeout, nullptr);
+ }
++
++#include <proto/exec.h>
++#include <bsdsocket/socketbasetags.h>
++#include <errno.h>
++
++extern "C" void sanpTrace(const char*);
++// The curl worker thread (a separate AROS task) opens its own bsdsocket.library base.
++extern "C" void arosOpenSockets()
++{
++    SocketBase = OpenLibrary("bsdsocket.library", 4);
++    sanpTrace(SocketBase ? "bsdsocket opened" : "bsdsocket FAILED");
++    if (SocketBase) {
++        // bsdsocket reports errors through the C library errno of this task (curl reads errno).
++        SocketBaseTags(SBTM_SETVAL(SBTC_ERRNOPTR(sizeof(int))), (IPTR)&errno, TAG_DONE);
++    }
++}
++
++extern "C" void arosCloseSockets()
++{
++    if (SocketBase) {
++        CloseLibrary(SocketBase);
++        SocketBase = nullptr;
++    }
++}
+diff --git a/Source/WebCore/platform/network/curl/CurlContext.cpp b/Source/WebCore/platform/network/curl/CurlContext.cpp
+index 5959f8f8b4d..dc25565ef5c 100644
+--- a/Source/WebCore/platform/network/curl/CurlContext.cpp
++++ b/Source/WebCore/platform/network/curl/CurlContext.cpp
+@@ -51,6 +51,8 @@
+ #include <shlwapi.h>
+ #endif
+ 
++extern "C" void sanpTrace(const char*);
++
+ namespace WebCore {
+ 
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(CurlMultiHandle);
+@@ -273,12 +275,14 @@ CURLMcode CurlMultiHandle::removeHandle(CURL* handle)
+ CURLMcode CurlMultiHandle::poll(const Vector<curl_waitfd>& extraFds, int timeoutMS)
+ {
+     int numFds = 0;
+-    return curl_multi_poll(m_multiHandle, const_cast<curl_waitfd*>(extraFds.span().data()), extraFds.size(), timeoutMS, &numFds);
++    auto prc = curl_multi_poll(m_multiHandle, const_cast<curl_waitfd*>(extraFds.span().data()), extraFds.size(), timeoutMS, &numFds);
++    return prc;
+ }
+ 
+ CURLMcode CurlMultiHandle::wakeUp()
+ {
+-    return curl_multi_wakeup(m_multiHandle);
++    auto rc = curl_multi_wakeup(m_multiHandle);
++    return rc;
+ }
+ 
+ CURLMcode CurlMultiHandle::perform(int& runningHandles)
+diff --git a/Source/WebCore/platform/network/curl/CurlRequest.cpp b/Source/WebCore/platform/network/curl/CurlRequest.cpp
+index dba3460cfb7..467ede7fcad 100644
+--- a/Source/WebCore/platform/network/curl/CurlRequest.cpp
++++ b/Source/WebCore/platform/network/curl/CurlRequest.cpp
+@@ -515,11 +515,26 @@ void CurlRequest::finalizeTransfer()
+     m_curlHandle = nullptr;
+ }
+ 
++extern "C" void sanpTrace(const char*);
++
+ int CurlRequest::didReceiveDebugInfo(curl_infotype type, std::span<const char> data)
+ {
+     if (!data.data())
+         return 0;
+ 
++#if defined(__AROS__)
++    if (type == CURLINFO_TEXT) {
++        char line[300];
++        size_t n = std::min<size_t>(data.size(), sizeof(line) - 8);
++        memcpy(line + 6, data.data(), n);
++        memcpy(line, "curl: ", 6);
++        while (n && (line[6 + n - 1] == '\n' || line[6 + n - 1] == '\r'))
++            --n;
++        line[6 + n] = 0;
++        sanpTrace(line);
++    }
++#endif
++
+     if (type == CURLINFO_HEADER_OUT) {
+         String requestHeader(data);
+         auto headerFields = requestHeader.split("\r\n"_s);
+diff --git a/Source/WebCore/platform/network/curl/CurlRequestScheduler.cpp b/Source/WebCore/platform/network/curl/CurlRequestScheduler.cpp
+index 393535b29c7..47623124ba3 100644
+--- a/Source/WebCore/platform/network/curl/CurlRequestScheduler.cpp
++++ b/Source/WebCore/platform/network/curl/CurlRequestScheduler.cpp
+@@ -114,7 +114,13 @@ void CurlRequestScheduler::wakeUpThreadIfPossible()
+     if (!m_curlMultiHandle)
+         return;
+ 
++#if defined(__AROS__)
++    // curl_multi_wakeup() would use bsdsocket.library from the calling task, which owns no socket base;
++    // the worker polls with a bounded wait instead and picks new work up by itself.
++    return;
++#else
+     m_curlMultiHandle->wakeUp();
++#endif
+ }
+ 
+ void CurlRequestScheduler::stopThreadIfNoMoreJobRunning()
+@@ -157,9 +163,21 @@ void CurlRequestScheduler::executeTasks()
+         task();
+ }
+ 
++#if defined(__AROS__)
++extern "C" void sanpTrace(const char*);
++extern "C" void arosOpenSockets();
++extern "C" void arosCloseSockets();
++#endif
++
+ void CurlRequestScheduler::workerThread()
+ {
+     ASSERT(!isMainThread());
++#if defined(__AROS__)
++    // bsdsocket.library is opened per task: the thread that drives curl opens its own base.
++    sanpTrace("curlThread started");
++    arosOpenSockets();
++    sanpTrace("curlThread sockets opened");
++#endif
+ 
+     {
+         Locker locker { m_multiHandleMutex };
+@@ -178,7 +196,13 @@ void CurlRequestScheduler::workerThread()
+ 
+         executeTasks();
+ 
++#if defined(__AROS__)
++        // libcurl on AROS cannot be woken from another task (curl_multi_wakeup fails: its WaitSelect call has no signal
++        // mask), so the wait is bounded; new requests are picked up within this time.
++        const int selectTimeoutMS = 20;
++#else
+         const int selectTimeoutMS = INT_MAX;
++#endif
+         m_curlMultiHandle->poll({ }, selectTimeoutMS);
+ 
+         int activeCount = 0;
+@@ -204,6 +228,9 @@ void CurlRequestScheduler::workerThread()
+         Locker locker { m_multiHandleMutex };
+         m_curlMultiHandle.reset();
+     }
++#if defined(__AROS__)
++    arosCloseSockets();
++#endif
+ }
+ 
+ void CurlRequestScheduler::startTransfer(CurlRequestSchedulerClient* client)
+diff --git a/Source/WebCore/platform/network/curl/CurlRequestScheduler.h b/Source/WebCore/platform/network/curl/CurlRequestScheduler.h
+index 8f554b37e49..7687bce2c94 100644
+--- a/Source/WebCore/platform/network/curl/CurlRequestScheduler.h
++++ b/Source/WebCore/platform/network/curl/CurlRequestScheduler.h
+@@ -54,6 +54,7 @@ public:
+     void cancel(CurlRequestSchedulerClient*);
+ 
+     void callOnWorkerThread(Function<void()>&&);
++    WEBCORE_EXPORT void shutdown() { stopThread(); }
+ 
+ private:
+     void startOrWakeUpThread();
+diff --git a/Source/WebCore/testing/TestPage.h b/Source/WebCore/testing/TestPage.h
+index abf87f2c08c..7742f86dea8 100644
+--- a/Source/WebCore/testing/TestPage.h
++++ b/Source/WebCore/testing/TestPage.h
+@@ -31,15 +31,27 @@
+ #include <wtf/Function.h>
+ #include <wtf/Ref.h>
+ 
++#include <wtf/UniqueRef.h>
++
+ namespace WebCore {
+ 
+ class LocalFrame;
+ class Page;
+ class Settings;
+ 
++class FrameLoader;
++class LocalFrame;
++class LocalFrameLoaderClient;
++
++class CookieJar;
++class BackForwardClient;
++
+ struct TestPageOptions {
+     IntSize viewportSize { 800, 600 };
+     Function<void(Settings&)> configureSettings;
++    Function<UniqueRef<LocalFrameLoaderClient>(LocalFrame&, FrameLoader&)> makeFrameClient;
++    Function<Ref<CookieJar>()> makeCookieJar;
++    Function<Ref<BackForwardClient>()> makeBackForward;
+ };
+ 
+ // Tests should use TestPageHarness rather than calling these directly.
+diff --git a/Source/cmake/OptionsSanpOS.cmake b/Source/cmake/OptionsSanpOS.cmake
+index b5eb92b6260..4b456505dc9 100644
+--- a/Source/cmake/OptionsSanpOS.cmake
++++ b/Source/cmake/OptionsSanpOS.cmake
+@@ -61,27 +61,39 @@ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_ISO_MALLOC PRIVATE OFF)
+ # Not available on SanpOS (yet)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_ASYNC_SCROLLING PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_GPU_PROCESS PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_WEB_AUDIO PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_VIDEO PRIVATE OFF)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_WEB_AUDIO PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_VIDEO PRIVATE ON)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_WEB_RTC PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_MEDIA_STREAM PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_CONTEXT_MENUS PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_GEOLOCATION PRIVATE OFF)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_CONTEXT_MENUS PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_GEOLOCATION PRIVATE ON)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_IMAGE_DIFF PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_MATHML PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_NOTIFICATIONS PRIVATE OFF)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_MATHML PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_NOTIFICATIONS PRIVATE ON)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_USER_MESSAGE_HANDLERS PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_WEBGL PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_XSLT PRIVATE OFF)
+-WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_VARIATION_FONTS PRIVATE OFF)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_XSLT PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_VARIATION_FONTS PRIVATE ON)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_AVIF PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_LCMS PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_JPEGXL PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_SKIA_ENCODERS PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_WOFF2 PRIVATE OFF)
+ WEBKIT_OPTION_DEFAULT_PORT_VALUE(USE_SKIA PRIVATE OFF)
++
++# Features turned on for the full browser build
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_MEDIA_SOURCE PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_MEDIA_SESSION PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_DARK_MODE_CSS PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_CONTENT_EXTENSIONS PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_DRAG_SUPPORT PRIVATE ON)
++WEBKIT_OPTION_DEFAULT_PORT_VALUE(ENABLE_SPELLCHECK PRIVATE ON)
+ WEBKIT_OPTION_END()
+ 
++if (ENABLE_XSLT)
++    find_package(LibXslt 1.1.13 REQUIRED)
++endif ()
++
+ SET_AND_EXPOSE_TO_BUILD(HAVE_MISSING_U8STRING OFF)
+ 
+ if (ENABLE_WEBCORE)

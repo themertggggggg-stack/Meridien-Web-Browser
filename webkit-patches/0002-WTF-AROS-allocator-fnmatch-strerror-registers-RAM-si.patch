@@ -1,0 +1,202 @@
+From 11aca3981e91f431dd939406e3243990068fc00d Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:27:07 -0800
+Subject: [PATCH 02/24] WTF: AROS allocator, fnmatch, strerror, registers, RAM
+ size
+
+---
+ Source/WTF/wtf/PlatformJSCOnly.cmake    |  7 ++-
+ Source/WTF/wtf/PlatformRegisters.h      |  2 +-
+ Source/WTF/wtf/RAMSize.cpp              |  5 ++
+ Source/WTF/wtf/aros/OSAllocatorAROS.cpp | 67 +++++++++++++++++++++++++
+ Source/WTF/wtf/aros/fnmatch.h           | 54 ++++++++++++++++++++
+ 5 files changed, 133 insertions(+), 2 deletions(-)
+ create mode 100644 Source/WTF/wtf/aros/OSAllocatorAROS.cpp
+ create mode 100644 Source/WTF/wtf/aros/fnmatch.h
+
+diff --git a/Source/WTF/wtf/PlatformJSCOnly.cmake b/Source/WTF/wtf/PlatformJSCOnly.cmake
+index 09d0dff82f1..4d0a3ac7fb9 100644
+--- a/Source/WTF/wtf/PlatformJSCOnly.cmake
++++ b/Source/WTF/wtf/PlatformJSCOnly.cmake
+@@ -32,10 +32,15 @@ if (WIN32)
+         win/WTFCRTDebug.h
+     )
+ else ()
++    if (CMAKE_SYSTEM_NAME STREQUAL "AROS")
++        set(WTF_OSALLOCATOR_SOURCE aros/OSAllocatorAROS.cpp)
++    else ()
++        set(WTF_OSALLOCATOR_SOURCE posix/OSAllocatorPOSIX.cpp)
++    endif ()
+     list(APPEND WTF_SOURCES
+         generic/MainThreadGeneric.cpp
+ 
+-        posix/OSAllocatorPOSIX.cpp
++        ${WTF_OSALLOCATOR_SOURCE}
+         posix/ThreadingPOSIX.cpp
+ 
+         text/unix/TextBreakIteratorInternalICUUnix.cpp
+diff --git a/Source/WTF/wtf/PlatformRegisters.h b/Source/WTF/wtf/PlatformRegisters.h
+index 37efb86df10..1e2fb09a596 100644
+--- a/Source/WTF/wtf/PlatformRegisters.h
++++ b/Source/WTF/wtf/PlatformRegisters.h
+@@ -37,7 +37,7 @@
+ #include <windows.h>
+ #elif OS(OPENBSD)
+ typedef ucontext_t mcontext_t;
+-#elif OS(QNX)
++#elif OS(QNX) || defined(__AROS__)
+ #include <ucontext.h>
+ #else
+ #include <sys/ucontext.h>
+diff --git a/Source/WTF/wtf/RAMSize.cpp b/Source/WTF/wtf/RAMSize.cpp
+index 7dec13c44a7..85faed193d8 100644
+--- a/Source/WTF/wtf/RAMSize.cpp
++++ b/Source/WTF/wtf/RAMSize.cpp
+@@ -39,6 +39,11 @@
+ #include <mach/mach.h>
+ #endif
+ 
++#if defined(__AROS__)
++#include <exec/memory.h>
++#include <proto/exec.h>
++#endif
++
+ namespace WTF {
+ 
+ size_t ramSize()
+diff --git a/Source/WTF/wtf/aros/OSAllocatorAROS.cpp b/Source/WTF/wtf/aros/OSAllocatorAROS.cpp
+new file mode 100644
+index 00000000000..9c3ef80463f
+--- /dev/null
++++ b/Source/WTF/wtf/aros/OSAllocatorAROS.cpp
+@@ -0,0 +1,67 @@
++#include "config.h"
++#include <wtf/OSAllocator.h>
++
++#include <stdlib.h>
++#include <string.h>
++#include <wtf/Assertions.h>
++
++// AROS has no mmap/mprotect: "reserved" memory is ordinary zeroed, aligned heap memory.
++// commit/decommit/protect cannot change anything, so they are no-ops.
++namespace WTF {
++
++static constexpr size_t arosPageSize = 4096;
++
++static void* arosAllocate(size_t bytes, size_t alignment)
++{
++    if (alignment < arosPageSize)
++        alignment = arosPageSize;
++    bytes = (bytes + alignment - 1) & ~(alignment - 1);
++    void* memory = aligned_alloc(alignment, bytes);
++    if (memory)
++        memset(memory, 0, bytes);
++    return memory;
++}
++
++void* OSAllocator::tryReserveUncommitted(size_t bytes, Usage, bool, bool, bool, bool)
++{
++    return arosAllocate(bytes, arosPageSize);
++}
++
++void* OSAllocator::tryReserveUncommittedAligned(size_t bytes, size_t alignment, Usage, bool, bool, bool, bool)
++{
++    return arosAllocate(bytes, alignment);
++}
++
++void* OSAllocator::reserveUncommitted(size_t bytes, Usage usage, bool writable, bool executable, bool jitCageEnabled, bool includesGuardPages)
++{
++    void* result = tryReserveUncommitted(bytes, usage, writable, executable, jitCageEnabled, includesGuardPages);
++    RELEASE_ASSERT(result);
++    return result;
++}
++
++void* OSAllocator::tryReserveAndCommit(size_t bytes, Usage usage, bool writable, bool executable, bool jitCageEnabled, bool includesGuardPages)
++{
++    return tryReserveUncommitted(bytes, usage, writable, executable, jitCageEnabled, includesGuardPages);
++}
++
++void* OSAllocator::reserveAndCommit(size_t bytes, Usage usage, bool writable, bool executable, bool jitCageEnabled, bool includesGuardPages)
++{
++    return reserveUncommitted(bytes, usage, writable, executable, jitCageEnabled, includesGuardPages);
++}
++
++void* OSAllocator::reserveAndCommit(size_t reserveSize, size_t, Usage usage, bool writable, bool executable, bool jitCageEnabled)
++{
++    return reserveUncommitted(reserveSize, usage, writable, executable, jitCageEnabled, false);
++}
++
++void OSAllocator::commit(void*, size_t, bool, bool) { }
++void OSAllocator::decommit(void*, size_t) { }
++void OSAllocator::hintMemoryNotNeededSoon(void*, size_t) { }
++bool OSAllocator::protect(void*, size_t, bool, bool) { return true; }
++
++void OSAllocator::releaseDecommitted(void* address, size_t)
++{
++    free(address);
++}
++
++} // namespace WTF
+diff --git a/Source/WTF/wtf/aros/fnmatch.h b/Source/WTF/wtf/aros/fnmatch.h
+new file mode 100644
+index 00000000000..53101c25c3c
+--- /dev/null
++++ b/Source/WTF/wtf/aros/fnmatch.h
+@@ -0,0 +1,54 @@
++#pragma once
++// AROS has no fnmatch(): minimal glob matcher supporting * ? [set] [!set] and backslash escapes.
++#define FNM_NOMATCH 1
++inline bool wtfGlobMatch(const char* p, const char* s)
++{
++    for (; *p; ++p) {
++        if (*p == '*') {
++            while (p[1] == '*')
++                ++p;
++            if (!p[1])
++                return true;
++            for (;; ++s) {
++                if (wtfGlobMatch(p + 1, s))
++                    return true;
++                if (!*s)
++                    return false;
++            }
++        } else if (*p == '?') {
++            if (!*s)
++                return false;
++            ++s;
++        } else if (*p == '[') {
++            if (!*s)
++                return false;
++            bool negate = p[1] == '!' || p[1] == '^';
++            const char* q = p + 1 + (negate ? 1 : 0);
++            bool matched = false, first = true;
++            while (*q && (*q != ']' || first)) {
++                first = false;
++                if (q[1] == '-' && q[2] && q[2] != ']') {
++                    if (*s >= q[0] && *s <= q[2])
++                        matched = true;
++                    q += 3;
++                } else {
++                    if (*s == *q)
++                        matched = true;
++                    ++q;
++                }
++            }
++            if (!*q || matched == negate)
++                return false;
++            ++s;
++            p = q;
++        } else {
++            if (*p == '\\' && p[1])
++                ++p;
++            if (*p != *s)
++                return false;
++            ++s;
++        }
++    }
++    return !*s;
++}
++inline int fnmatch(const char* pattern, const char* string, int) { return wtfGlobMatch(pattern, string) ? 0 : FNM_NOMATCH; }
+-- 
+2.53.0
+

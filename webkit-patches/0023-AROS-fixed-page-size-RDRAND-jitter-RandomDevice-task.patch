@@ -1,0 +1,350 @@
+From 59812e1f76b403eb109c94418299f2cf5d71590f Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 21:34:05 -0800
+Subject: [PATCH 23/24] AROS: fixed page size, RDRAND/jitter RandomDevice, task
+ stack bounds, 8MB main stack with clean exit unwind
+
+---
+ Source/JavaScriptCore/jsc.cpp              |  5 ++
+ Source/JavaScriptCore/shell/CMakeLists.txt |  3 +
+ Source/JavaScriptCore/shell/arosstack.cpp  | 70 +++++++++++++++++++++
+ Source/WTF/wtf/PageBlock.cpp               | 11 +++-
+ Source/WTF/wtf/PlatformJSCOnly.cmake       |  2 +-
+ Source/WTF/wtf/RandomDevice.cpp            | 73 +++++++++++++++++++++-
+ Source/WTF/wtf/StackBounds.cpp             | 17 +++++
+ Source/WTF/wtf/WTFProcess.cpp              | 13 ++++
+ Source/WTF/wtf/aros/StackBoundsAROS.cpp    | 13 ++++
+ 9 files changed, 203 insertions(+), 4 deletions(-)
+ create mode 100644 Source/JavaScriptCore/shell/arosstack.cpp
+ create mode 100644 Source/WTF/wtf/aros/StackBoundsAROS.cpp
+
+diff --git a/Source/JavaScriptCore/jsc.cpp b/Source/JavaScriptCore/jsc.cpp
+index ad2c6684a4f..a1e840d9e30 100644
+--- a/Source/JavaScriptCore/jsc.cpp
++++ b/Source/JavaScriptCore/jsc.cpp
+@@ -3644,7 +3644,12 @@ static void startTimeoutThreadIfNeeded(VM& vm)
+ 
+ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+ 
++#if defined(__AROS__)
++// main() lives in shell/arosstack.cpp and calls this on a large stack.
++int jscRealMain(int argc, char** argv)
++#else
+ int main(int argc, char** argv)
++#endif
+ {
+ #if OS(DARWIN)
+ #if __has_include(<libproc.h>)
+diff --git a/Source/JavaScriptCore/shell/CMakeLists.txt b/Source/JavaScriptCore/shell/CMakeLists.txt
+index 368d4380a7b..a7b1055f89c 100644
+--- a/Source/JavaScriptCore/shell/CMakeLists.txt
++++ b/Source/JavaScriptCore/shell/CMakeLists.txt
+@@ -1,4 +1,7 @@
+ set(jsc_SOURCES ../jsc.cpp)
++if (CMAKE_SYSTEM_NAME STREQUAL "AROS")
++    list(APPEND jsc_SOURCES arosstack.cpp)
++endif ()
+ set(jsc_LIBRARIES ${CMAKE_DL_LIBS})
+ set(jsc_FRAMEWORKS
+     JavaScriptCore
+diff --git a/Source/JavaScriptCore/shell/arosstack.cpp b/Source/JavaScriptCore/shell/arosstack.cpp
+new file mode 100644
+index 00000000000..3cff05e59b1
+--- /dev/null
++++ b/Source/JavaScriptCore/shell/arosstack.cpp
+@@ -0,0 +1,70 @@
++// AROS entry point for jsc.
++//
++// A program started from a shell gets the shell's stack, which is only 64 KB by default. JavaScriptCore
++// needs several MB (it reserves a soft zone for stack overflow handling and recurses deeply), so jsc
++// runs its real main() on a dedicated stack allocated here, using exec's NewStackSwap().
++#include <proto/exec.h>
++#include <exec/memory.h>
++#include <exec/tasks.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <setjmp.h>
++
++int jscRealMain(int argc, char** argv);
++extern "C" void (*arosProcessExitHook)(int status);
++
++namespace {
++
++constexpr size_t jscStackSize = 8 * 1024 * 1024;
++
++struct MainCall {
++    int argc;
++    char** argv;
++    int result;
++};
++
++jmp_buf exitTarget;
++int exitStatus;
++
++// Installed as WTF's process-exit hook while jsc runs on the big stack: unwinds to runMain() so that the
++// stack is switched back by exec before the real exit() runs.
++void leaveBigStack(int status)
++{
++    exitStatus = status;
++    longjmp(exitTarget, 1);
++}
++
++IPTR runMain(MainCall* call)
++{
++    arosProcessExitHook = leaveBigStack;
++    if (!setjmp(exitTarget))
++        call->result = jscRealMain(call->argc, call->argv);
++    else
++        call->result = exitStatus;
++    arosProcessExitHook = nullptr;
++    return 0;
++}
++
++}
++
++int main(int argc, char** argv)
++{
++    void* stack = AllocVec(jscStackSize, MEMF_ANY);
++    if (!stack) {
++        fprintf(stderr, "jsc: could not allocate %lu bytes of stack\n", static_cast<unsigned long>(jscStackSize));
++        return 20;
++    }
++
++    StackSwapStruct swap;
++    swap.stk_Lower = stack;
++    swap.stk_Upper = static_cast<char*>(stack) + jscStackSize;
++    swap.stk_Pointer = swap.stk_Upper;
++
++    MainCall call { argc, argv, 0 };
++    StackSwapArgs args;
++    args.Args[0] = reinterpret_cast<IPTR>(&call);
++    NewStackSwap(&swap, reinterpret_cast<APTR>(runMain), &args);
++
++    FreeVec(stack);
++    return call.result;
++}
+diff --git a/Source/WTF/wtf/PageBlock.cpp b/Source/WTF/wtf/PageBlock.cpp
+index 1e131303d03..fd29d49b395 100644
+--- a/Source/WTF/wtf/PageBlock.cpp
++++ b/Source/WTF/wtf/PageBlock.cpp
+@@ -39,7 +39,16 @@ namespace WTF {
+ 
+ static size_t s_pageSize;
+ 
+-#if OS(UNIX)
++#if defined(__AROS__)
++
++// AROS has no virtual-memory page size to query: sysconf() only implements _SC_ARG_MAX and
++// returns -1 for _SC_PAGESIZE. Memory is handed out in 4096-byte units (see OSAllocatorAROS.cpp).
++inline size_t systemPageSize()
++{
++    return 4096;
++}
++
++#elif OS(UNIX)
+ 
+ inline size_t systemPageSize()
+ {
+diff --git a/Source/WTF/wtf/PlatformJSCOnly.cmake b/Source/WTF/wtf/PlatformJSCOnly.cmake
+index 42989036f2a..c278f178e3a 100644
+--- a/Source/WTF/wtf/PlatformJSCOnly.cmake
++++ b/Source/WTF/wtf/PlatformJSCOnly.cmake
+@@ -34,7 +34,7 @@ if (WIN32)
+ else ()
+     if (CMAKE_SYSTEM_NAME STREQUAL "AROS")
+         set(WTF_OSALLOCATOR_SOURCE aros/OSAllocatorAROS.cpp)
+-        list(APPEND WTF_SOURCES aros/MappedFileDataAROS.cpp)
++        list(APPEND WTF_SOURCES aros/MappedFileDataAROS.cpp aros/StackBoundsAROS.cpp)
+     else ()
+         set(WTF_OSALLOCATOR_SOURCE posix/OSAllocatorPOSIX.cpp)
+     endif ()
+diff --git a/Source/WTF/wtf/RandomDevice.cpp b/Source/WTF/wtf/RandomDevice.cpp
+index 95921fd376d..3a589175d82 100644
+--- a/Source/WTF/wtf/RandomDevice.cpp
++++ b/Source/WTF/wtf/RandomDevice.cpp
+@@ -29,6 +29,11 @@
+ 
+ #include <stdlib.h>
+ 
++#if defined(__AROS__)
++#include <cpuid.h>
++#include <string.h>
++#endif
++
+ #if !OS(DARWIN) && !OS(FUCHSIA) && OS(UNIX)
+ #include <errno.h>
+ #include <fcntl.h>
+@@ -63,7 +68,54 @@ NEVER_INLINE NO_RETURN_DUE_TO_CRASH static void crashUnableToReadFromURandom()
+ }
+ #endif
+ 
+-#if !OS(DARWIN) && !OS(FUCHSIA) && !OS(WINDOWS)
++#if defined(__AROS__)
++// AROS has no /dev/urandom (its POSIX layer reports ENOENT for it) and no system entropy API, so
++// randomness comes from the CPU: RDRAND when present, always mixed with TSC timing jitter.
++static inline uint64_t arosTimestamp()
++{
++    uint32_t lo, hi;
++    __asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
++    return (static_cast<uint64_t>(hi) << 32) | lo;
++}
++
++static bool arosHasRdrand()
++{
++    unsigned eax, ebx, ecx, edx;
++    if (!__get_cpuid(1, &eax, &ebx, &ecx, &edx))
++        return false;
++    return ecx & (1u << 30);
++}
++
++static bool arosRdrand64(uint64_t& out)
++{
++    for (int i = 0; i < 10; ++i) {
++        unsigned char ok;
++        uint64_t v;
++        __asm__ __volatile__("rdrand %0; setc %1" : "=r"(v), "=qm"(ok) : : "cc");
++        if (ok) {
++            out = v;
++            return true;
++        }
++    }
++    return false;
++}
++
++static uint64_t arosMix(uint64_t x)
++{
++    // splitmix64 finalizer
++    x += 0x9e3779b97f4a7c15ULL;
++    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
++    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
++    return x ^ (x >> 31);
++}
++
++RandomDevice::RandomDevice()
++{
++    m_fd = -1;
++}
++
++RandomDevice::~RandomDevice() = default;
++#elif !OS(DARWIN) && !OS(FUCHSIA) && !OS(WINDOWS)
+ RandomDevice::RandomDevice()
+ {
+     int ret = 0;
+@@ -76,7 +128,7 @@ RandomDevice::RandomDevice()
+ }
+ #endif
+ 
+-#if !OS(DARWIN) && !OS(FUCHSIA) && !OS(WINDOWS)
++#if !defined(__AROS__) && !OS(DARWIN) && !OS(FUCHSIA) && !OS(WINDOWS)
+ RandomDevice::~RandomDevice()
+ {
+     close(m_fd);
+@@ -91,6 +143,23 @@ void RandomDevice::cryptographicallyRandomValues(std::span<uint8_t> buffer)
+     RELEASE_ASSERT(!CCRandomGenerateBytes(buffer.data(), buffer.size()));
+ #elif OS(FUCHSIA)
+     zx_cprng_draw(buffer.data(), buffer.size());
++#elif defined(__AROS__)
++    static const bool hasRdrand = arosHasRdrand();
++    static uint64_t counter;
++    size_t offset = 0;
++    while (offset < buffer.size()) {
++        uint64_t jitter = arosTimestamp();
++        for (int i = 0; i < 8; ++i)
++            jitter = arosMix(jitter ^ arosTimestamp());
++        uint64_t hw = 0;
++        bool gotHardware = hasRdrand && arosRdrand64(hw);
++        uint64_t block = arosMix(jitter ^ hw ^ ++counter);
++        // Without RDRAND this is timing jitter only: unpredictable enough for hash seeds, not cryptographic.
++        (void)gotHardware;
++        size_t n = std::min<size_t>(sizeof(block), buffer.size() - offset);
++        memcpy(buffer.data() + offset, &block, n);
++        offset += n;
++    }
+ #elif OS(UNIX)
+     ssize_t amountRead = 0;
+     while (static_cast<size_t>(amountRead) < buffer.size()) {
+diff --git a/Source/WTF/wtf/StackBounds.cpp b/Source/WTF/wtf/StackBounds.cpp
+index d928bed898e..9ea5e9df928 100644
+--- a/Source/WTF/wtf/StackBounds.cpp
++++ b/Source/WTF/wtf/StackBounds.cpp
+@@ -110,6 +110,21 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+ 
+ #else // !OS(OPENBSD)
+ 
++#if defined(__AROS__)
++
++extern "C" void arosCurrentStackBounds(void** origin, void** bound);
++
++// Only the calling task's stack is queried, which is how WTF uses this on a single-JS-thread port.
++StackBounds StackBounds::newThreadStackBounds(PlatformThreadHandle)
++{
++    void* origin = nullptr;
++    void* bound = nullptr;
++    arosCurrentStackBounds(&origin, &bound);
++    return StackBounds { origin, bound };
++}
++
++#else // !__AROS__
++
+ StackBounds StackBounds::newThreadStackBounds(PlatformThreadHandle thread)
+ {
+     void* bound = nullptr;
+@@ -135,6 +150,8 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+     return StackBounds { origin, bound };
+ }
+ 
++#endif // __AROS__
++
+ #endif // OS(OPENBSD)
+ 
+ StackBounds StackBounds::currentThreadStackBoundsInternal()
+diff --git a/Source/WTF/wtf/WTFProcess.cpp b/Source/WTF/wtf/WTFProcess.cpp
+index 7d01fe9cd05..7e8097d819c 100644
+--- a/Source/WTF/wtf/WTFProcess.cpp
++++ b/Source/WTF/wtf/WTFProcess.cpp
+@@ -36,10 +36,23 @@
+ #include <windows.h>
+ #endif
+ 
++#if defined(__AROS__)
++// A program that runs its main() on a stack of its own (jsc does) installs a hook here so that leaving the
++// process unwinds back to where the stack was switched. Calling exit() from the switched stack would hand
++// the AROS exit handlers a stack pointer that is outside the task's recorded stack bounds.
++extern "C" {
++void (*arosProcessExitHook)(int status);
++}
++#endif
++
+ namespace WTF {
+ 
+ void exitProcess(int status)
+ {
++#if defined(__AROS__)
++    if (arosProcessExitHook)
++        arosProcessExitHook(status);
++#endif
+ #if OS(WINDOWS)
+     // Windows do not have "main thread" concept. So, shutdown of the main thread does not mean immediate process shutdown.
+     // As a result, if there is running thread, it sometimes cause deadlock.
+diff --git a/Source/WTF/wtf/aros/StackBoundsAROS.cpp b/Source/WTF/wtf/aros/StackBoundsAROS.cpp
+new file mode 100644
+index 00000000000..9499ac5e788
+--- /dev/null
++++ b/Source/WTF/wtf/aros/StackBoundsAROS.cpp
+@@ -0,0 +1,13 @@
++// AROS: the stack of the running task is described by its exec Task structure
++// (pthread_attr_getstack() does not report it reliably here).
++#include <proto/exec.h>
++#include <exec/tasks.h>
++#include <stdio.h>
++
++
++extern "C" void arosCurrentStackBounds(void** origin, void** bound)
++{
++    struct Task* task = FindTask(nullptr);
++    *origin = task->tc_SPUpper;
++    *bound = task->tc_SPLower;
++}
+-- 
+2.53.0
+

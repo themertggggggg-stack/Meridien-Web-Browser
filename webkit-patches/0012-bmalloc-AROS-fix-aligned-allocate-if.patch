@@ -1,0 +1,33 @@
+From 490a224b6d8948d9e6734d0353b15e7acb43c093 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 17:51:53 -0800
+Subject: [PATCH 12/24] bmalloc AROS: fix aligned allocate #if
+
+---
+ Source/bmalloc/bmalloc/VMAllocate.h | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/Source/bmalloc/bmalloc/VMAllocate.h b/Source/bmalloc/bmalloc/VMAllocate.h
+index 11075238787..cb4fb94c8cb 100644
+--- a/Source/bmalloc/bmalloc/VMAllocate.h
++++ b/Source/bmalloc/bmalloc/VMAllocate.h
+@@ -174,7 +174,7 @@ inline void* tryVMAllocate(size_t vmAlignment, size_t vmSize, VMTag usage = VMTa
+     if (aligned)
+         memset(aligned, 0, vmSize);
+     return aligned;
+-#endif
++#else
+ 
+     size_t mappedSize = vmAlignment + vmSize;
+     if (mappedSize < vmAlignment || mappedSize < vmSize) // Check for overflow
+@@ -197,6 +197,7 @@ inline void* tryVMAllocate(size_t vmAlignment, size_t vmSize, VMTag usage = VMTa
+         vmDeallocate(alignedEnd, rightExtra);
+ 
+     return aligned;
++#endif
+ }
+ 
+ inline void* vmAllocate(size_t vmAlignment, size_t vmSize, VMTag usage = VMTag::Malloc)
+-- 
+2.53.0
+

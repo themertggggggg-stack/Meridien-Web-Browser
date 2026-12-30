@@ -1,0 +1,181 @@
+From 2573614ddde864fa59b06d105adee5592536f209 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 18:00:00 -0800
+Subject: [PATCH 16/24] WTF AROS: heap-backed MappedFileData, temp dir,
+ O_CLOEXEC/mkostemp
+
+---
+ Source/WTF/wtf/FileSystem.cpp              |  4 +++
+ Source/WTF/wtf/MappedFileData.h            | 11 ++++++
+ Source/WTF/wtf/PlatformJSCOnly.cmake       |  1 +
+ Source/WTF/wtf/aros/MappedFileDataAROS.cpp | 17 +++++++++
+ Source/WTF/wtf/posix/FileHandlePOSIX.cpp   | 41 ++++++++++++++++++++++
+ Source/WTF/wtf/posix/FileSystemPOSIX.cpp   |  8 +++++
+ 6 files changed, 82 insertions(+)
+ create mode 100644 Source/WTF/wtf/aros/MappedFileDataAROS.cpp
+
+diff --git a/Source/WTF/wtf/FileSystem.cpp b/Source/WTF/wtf/FileSystem.cpp
+index 79ba2e2b74b..d2d7be58f40 100644
+--- a/Source/WTF/wtf/FileSystem.cpp
++++ b/Source/WTF/wtf/FileSystem.cpp
+@@ -383,6 +383,9 @@ void finalizeMappedFileData(MappedFileData& mappedFileData, size_t bytesSize)
+     // No memory-mapped files on AROS: nothing to protect or flush.
+     UNUSED_PARAM(map);
+     UNUSED_PARAM(bytesSize);
++#elif defined(__AROS__)
++    UNUSED_PARAM(map);
++    UNUSED_PARAM(bytesSize);
+ #else
+     // Drop the write permission.
+     mprotect(map, bytesSize, PROT_READ);
+@@ -876,6 +879,7 @@ String createTemporaryDirectory()
+         return String();
+ 
+     return stringFromFileSystemRepresentation(newTempDir.span().data());
++#endif
+ }
+ 
+ #endif // !OS(WINDOWS) && !PLATFORM(COCOA)
+diff --git a/Source/WTF/wtf/MappedFileData.h b/Source/WTF/wtf/MappedFileData.h
+index e05e2074fe8..8986cc8569b 100644
+--- a/Source/WTF/wtf/MappedFileData.h
++++ b/Source/WTF/wtf/MappedFileData.h
+@@ -33,6 +33,8 @@
+ #if HAVE(MMAP)
+ #include <wtf/MallocSpan.h>
+ #include <wtf/MmapSpan.h>
++#elif defined(__AROS__)
++#include <wtf/MallocSpan.h>
+ #endif
+ 
+ #if OS(WINDOWS)
+@@ -69,6 +71,13 @@ public:
+ #if HAVE(MMAP)
+     explicit MappedFileData(MmapSpan<uint8_t>&&);
+ 
++    [[nodiscard]] std::span<uint8_t> leakHandle() { return m_fileData.leakSpan(); }
++    size_t size() const { return m_fileData.span().size(); }
++    std::span<const uint8_t> span() const LIFETIME_BOUND { return m_fileData.span(); }
++    std::span<uint8_t> mutableSpan() LIFETIME_BOUND { return m_fileData.mutableSpan(); }
++#elif defined(__AROS__)
++    // No mmap on AROS: a "mapped file" is a heap copy of the file contents (read-only use).
++    explicit MappedFileData(MallocSpan<uint8_t>&&);
+     [[nodiscard]] std::span<uint8_t> leakHandle() { return m_fileData.leakSpan(); }
+     size_t size() const { return m_fileData.span().size(); }
+     std::span<const uint8_t> span() const LIFETIME_BOUND { return m_fileData.span(); }
+@@ -85,6 +94,8 @@ public:
+ private:
+ #if HAVE(MMAP)
+     MmapSpan<uint8_t> m_fileData;
++#elif defined(__AROS__)
++    MallocSpan<uint8_t> m_fileData;
+ #elif OS(WINDOWS)
+     std::span<uint8_t> m_fileData;
+     Win32Handle m_fileMapping;
+diff --git a/Source/WTF/wtf/PlatformJSCOnly.cmake b/Source/WTF/wtf/PlatformJSCOnly.cmake
+index 4d0a3ac7fb9..42989036f2a 100644
+--- a/Source/WTF/wtf/PlatformJSCOnly.cmake
++++ b/Source/WTF/wtf/PlatformJSCOnly.cmake
+@@ -34,6 +34,7 @@ if (WIN32)
+ else ()
+     if (CMAKE_SYSTEM_NAME STREQUAL "AROS")
+         set(WTF_OSALLOCATOR_SOURCE aros/OSAllocatorAROS.cpp)
++        list(APPEND WTF_SOURCES aros/MappedFileDataAROS.cpp)
+     else ()
+         set(WTF_OSALLOCATOR_SOURCE posix/OSAllocatorPOSIX.cpp)
+     endif ()
+diff --git a/Source/WTF/wtf/aros/MappedFileDataAROS.cpp b/Source/WTF/wtf/aros/MappedFileDataAROS.cpp
+new file mode 100644
+index 00000000000..d0e18e3b0be
+--- /dev/null
++++ b/Source/WTF/wtf/aros/MappedFileDataAROS.cpp
+@@ -0,0 +1,17 @@
++/*
++ * Copyright (C) 2026 NAZMERTSdev. All rights reserved.
++ */
++
++#include "config.h"
++#include <wtf/MappedFileData.h>
++
++namespace WTF::FileSystemImpl {
++
++MappedFileData::MappedFileData(MallocSpan<uint8_t>&& fileData)
++    : m_fileData(WTF::move(fileData))
++    , m_isValid(true)
++{ }
++
++MappedFileData::~MappedFileData() = default;
++
++} // namespace WTF::FileSystemImpl
+diff --git a/Source/WTF/wtf/posix/FileHandlePOSIX.cpp b/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
+index ae947fe2802..f9bf2889c76 100644
+--- a/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
++++ b/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
+@@ -187,4 +187,45 @@ std::optional<MappedFileData> FileHandle::map(MappedFileMode mapMode, FileOpenMo
+ }
+ #endif // HAVE(MMAP)
+ 
++#if defined(__AROS__)
++// No mmap on AROS: only read-only mappings can be provided, as a heap copy of the file.
++// Writable mappings could not be written back, so they are refused.
++std::optional<MappedFileData> FileHandle::map(MappedFileMode, FileOpenMode openMode)
++{
++    if (!m_handle)
++        return { };
++    if (openMode != FileOpenMode::Read)
++        return { };
++
++    struct stat fileStat;
++    if (fstat(platformHandle(), &fileStat))
++        return { };
++
++    size_t size;
++    if (!WTF::convertSafely(fileStat.st_size, size))
++        return { };
++
++    if (!size)
++        return MappedFileData::emptyFile();
++
++    auto data = MallocSpan<uint8_t>::tryMalloc(size);
++    if (!data)
++        return { };
++
++    if (lseek(platformHandle(), 0, SEEK_SET) == static_cast<off_t>(-1))
++        return { };
++
++    size_t total = 0;
++    auto buffer = data.mutableSpan();
++    while (total < size) {
++        ssize_t n = read(platformHandle(), buffer.data() + total, size - total);
++        if (n <= 0)
++            return { };
++        total += static_cast<size_t>(n);
++    }
++
++    return MappedFileData { WTF::move(data) };
++}
++#endif // __AROS__
++
+ } // WTF::FileSystemImpl
+diff --git a/Source/WTF/wtf/posix/FileSystemPOSIX.cpp b/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
+index 871cce7bf98..a30c5ccbd28 100644
+--- a/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
++++ b/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
+@@ -37,6 +37,14 @@
+ #include <sys/statvfs.h>
+ #endif
+ #include <unistd.h>
++
++#if defined(__AROS__)
++// AROS has no close-on-exec descriptors and no mkostemp(); mkstemp() is equivalent without the flag.
++#ifndef O_CLOEXEC
++#define O_CLOEXEC 0
++#endif
++static inline int mkostemp(char* templateName, int) { return mkstemp(templateName); }
++#endif
+ #include <wtf/FileHandle.h>
+ #include <wtf/SafeStrerror.h>
+ #include <wtf/text/CString.h>
+-- 
+2.53.0
+

@@ -1,0 +1,27 @@
+From 42291d735f44531883a6151ef60f0e616f86c56a Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:52:30 -0800
+Subject: [PATCH 07/24] cmake: no --gc-sections on AROS
+
+---
+ Source/cmake/OptionsCommon.cmake | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/Source/cmake/OptionsCommon.cmake b/Source/cmake/OptionsCommon.cmake
+index 9893a69ea1b..3a65115cda5 100644
+--- a/Source/cmake/OptionsCommon.cmake
++++ b/Source/cmake/OptionsCommon.cmake
+@@ -91,7 +91,9 @@ endif ()
+ if (LD_USAGE MATCHES "--disable-new-dtags")
+     set(LD_SUPPORTS_DISABLE_NEW_DTAGS TRUE)
+ endif ()
+-if (LD_USAGE MATCHES "--gc-sections")
++# The AROS linker script defines no entry symbol, so --gc-sections fails with
++# "gc-sections requires either an entry or an undefined symbol".
++if (LD_USAGE MATCHES "--gc-sections" AND NOT CMAKE_SYSTEM_NAME STREQUAL "AROS")
+     set(LD_SUPPORTS_GC_SECTIONS TRUE)
+ endif ()
+ set(LD_SUPPORTS_ALLOW_MULTIPLE_DEFINITION FALSE)
+-- 
+2.53.0
+

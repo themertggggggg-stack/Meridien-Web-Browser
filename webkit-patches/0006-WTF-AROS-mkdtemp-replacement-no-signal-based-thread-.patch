@@ -1,0 +1,97 @@
+From b2ac57381cc201f8648f675ac1ef85db7310c6d8 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:36:17 -0800
+Subject: [PATCH 06/24] WTF: AROS mkdtemp replacement, no signal-based thread
+ suspend
+
+---
+ Source/WTF/wtf/FileSystem.cpp           | 22 ++++++++++++++++++++++
+ Source/WTF/wtf/posix/ThreadingPOSIX.cpp | 11 ++++++++---
+ 2 files changed, 30 insertions(+), 3 deletions(-)
+
+diff --git a/Source/WTF/wtf/FileSystem.cpp b/Source/WTF/wtf/FileSystem.cpp
+index 374ba77ddbb..9b0ea3cc59e 100644
+--- a/Source/WTF/wtf/FileSystem.cpp
++++ b/Source/WTF/wtf/FileSystem.cpp
+@@ -848,6 +848,28 @@ String createTemporaryDirectory()
+ 
+     std::string newTempDirTemplate = tempDir + "XXXXXXXX";
+ 
++#if defined(__AROS__)
++    // AROS has no mkdtemp(): replace the XXXXXXXX suffix with random characters and retry on collision.
++    {
++        static unsigned counter = 0;
++        static const char alphabet[] = "abcdefghijklmnopqrstuvwxyz0123456789";
++        for (int attempt = 0; attempt < 100; ++attempt) {
++            unsigned state = static_cast<unsigned>(clock()) ^ static_cast<unsigned>(reinterpret_cast<uintptr_t>(&counter)) ^ (++counter * 2654435761u);
++            std::string candidate = newTempDirTemplate;
++            for (size_t i = candidate.size() - 8; i < candidate.size(); ++i) {
++                state ^= state << 13;
++                state ^= state >> 17;
++                state ^= state << 5;
++                candidate[i] = alphabet[state % (sizeof(alphabet) - 1)];
++            }
++            if (!mkdir(candidate.c_str(), 0700))
++                return stringFromFileSystemRepresentation(candidate.c_str());
++            if (errno != EEXIST)
++                return String();
++        }
++        return String();
++    }
++#else
+     Vector<char> newTempDir(std::span<const char> { newTempDirTemplate });
+     if (!mkdtemp(newTempDir.mutableSpan().data()))
+         return String();
+diff --git a/Source/WTF/wtf/posix/ThreadingPOSIX.cpp b/Source/WTF/wtf/posix/ThreadingPOSIX.cpp
+index 5d0fcd0a9ae..4f839a29218 100644
+--- a/Source/WTF/wtf/posix/ThreadingPOSIX.cpp
++++ b/Source/WTF/wtf/posix/ThreadingPOSIX.cpp
+@@ -101,7 +101,7 @@ namespace WTF {
+ 
+ Thread::~Thread() = default;
+ 
+-#if !OS(DARWIN)
++#if !OS(DARWIN) && !defined(__AROS__)
+ class Semaphore final {
+     WTF_MAKE_NONCOPYABLE(Semaphore);
+     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Semaphore);
+@@ -208,7 +208,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+     }
+     g_wtfConfig.isThreadSuspendResumeSignalConfigured = true;
+ 
+-#if !OS(DARWIN)
++#if !OS(DARWIN) && !defined(__AROS__)
+     globalSemaphoreForSuspendResume.construct(0);
+ 
+     // Signal handlers are process global configuration.
+@@ -249,7 +249,7 @@ ThreadIdentifier Thread::currentID()
+ 
+ void Thread::initializeCurrentThreadEvenIfNonWTFCreated()
+ {
+-#if !OS(DARWIN)
++#if !OS(DARWIN) && !defined(__AROS__)
+     RELEASE_ASSERT(g_wtfConfig.isThreadSuspendResumeSignalConfigured);
+     sigset_t mask;
+     sigemptyset(&mask);
+@@ -582,6 +582,9 @@ auto Thread::suspend(const ThreadSuspendLocker&) -> Expected<void, PlatformSuspe
+     if (result != KERN_SUCCESS)
+         return makeUnexpected(result);
+     return { };
++#elif defined(__AROS__)
++    // AROS cannot interrupt another thread (no pthread_kill/pthread_sigmask): suspending is unsupported.
++    return makeUnexpected(ENOSYS);
+ #else
+     if (!m_suspendCount) {
+         targetThread.store(this);
+@@ -608,6 +611,8 @@ void Thread::resume(const ThreadSuspendLocker&)
+ {
+ #if OS(DARWIN)
+     thread_resume(m_platformThread);
++#elif defined(__AROS__)
++    RELEASE_ASSERT_NOT_REACHED();
+ #else
+     if (m_suspendCount == 1) {
+         // When allowing sigThreadSuspendResume interrupt in the signal handler by sigsuspend and SigThreadSuspendResume is actually issued,
+-- 
+2.53.0
+

@@ -1,0 +1,25 @@
+From fca17da7c7d85a544548697ee4e87959f2a839dd Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 18:01:05 -0800
+Subject: [PATCH 17/24] AROS FileHandle::map: use ::read
+
+---
+ Source/WTF/wtf/posix/FileHandlePOSIX.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Source/WTF/wtf/posix/FileHandlePOSIX.cpp b/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
+index f9bf2889c76..aae12fbf0c3 100644
+--- a/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
++++ b/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
+@@ -218,7 +218,7 @@ std::optional<MappedFileData> FileHandle::map(MappedFileMode, FileOpenMode openM
+     size_t total = 0;
+     auto buffer = data.mutableSpan();
+     while (total < size) {
+-        ssize_t n = read(platformHandle(), buffer.data() + total, size - total);
++        ssize_t n = ::read(platformHandle(), buffer.data() + total, size - total);
+         if (n <= 0)
+             return { };
+         total += static_cast<size_t>(n);
+-- 
+2.53.0
+

@@ -1,0 +1,24 @@
+From dfc1cfd787a9a286de60d158710c5df9fef47b56 Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:21:29 -0800
+Subject: [PATCH 01/24] WTF: treat AROS as a Unix-like OS
+
+---
+ Source/WTF/wtf/PlatformOS.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Source/WTF/wtf/PlatformOS.h b/Source/WTF/wtf/PlatformOS.h
+index e3184e90a16..2a336b6c1a8 100644
+--- a/Source/WTF/wtf/PlatformOS.h
++++ b/Source/WTF/wtf/PlatformOS.h
+@@ -142,6 +142,7 @@
+     || OS(LINUX)            \
+     || OS(NETBSD)           \
+     || OS(OPENBSD)          \
++    || defined(__AROS__)    \
+     || defined(unix)        \
+     || defined(__unix)      \
+     || defined(__unix__)
+-- 
+2.53.0
+

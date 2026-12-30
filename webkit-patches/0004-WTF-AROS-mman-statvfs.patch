@@ -1,0 +1,68 @@
+From ec0140711404bca48ca74a416a1a871f7f024c3f Mon Sep 17 00:00:00 2001
+From: port <port@local>
+Date: Sun, 27 Dec 2026 16:33:29 -0800
+Subject: [PATCH 04/24] WTF: AROS mman/statvfs
+
+---
+ Source/WTF/wtf/FileSystem.cpp            | 1 +
+ Source/WTF/wtf/posix/FileSystemPOSIX.cpp | 7 +++++++
+ Source/WTF/wtf/posix/ThreadingPOSIX.cpp  | 2 ++
+ 3 files changed, 10 insertions(+)
+
+diff --git a/Source/WTF/wtf/FileSystem.cpp b/Source/WTF/wtf/FileSystem.cpp
+index 7771695d64a..9cfcb94c157 100644
+--- a/Source/WTF/wtf/FileSystem.cpp
++++ b/Source/WTF/wtf/FileSystem.cpp
+@@ -43,6 +43,7 @@
+ #if !OS(WINDOWS)
+ #include <fcntl.h>
+ #include <sys/mman.h>
++#endif
+ #include <sys/param.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
+diff --git a/Source/WTF/wtf/posix/FileSystemPOSIX.cpp b/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
+index eef66beff07..9243ea9b34f 100644
+--- a/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
++++ b/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
+@@ -33,6 +33,7 @@
+ #include <fcntl.h>
+ #include <stdio.h>
+ #include <sys/stat.h>
++#if !defined(__AROS__)
+ #include <sys/statvfs.h>
+ #include <unistd.h>
+ #include <wtf/FileHandle.h>
+@@ -127,9 +128,15 @@ bool fileIDsAreEqual(std::optional<PlatformFileID> a, std::optional<PlatformFile
+ 
+ std::optional<uint32_t> volumeFileBlockSize(const String& path)
+ {
++#if defined(__AROS__)
++    // AROS has no statvfs(): report a typical block size.
++    UNUSED_PARAM(path);
++    return 4096;
++#else
+     struct statvfs fileStat;
+     if (!statvfs(fileSystemRepresentation(path).data(), &fileStat))
+         return fileStat.f_frsize;
++#endif
+ 
+     return std::nullopt;
+ }
+diff --git a/Source/WTF/wtf/posix/ThreadingPOSIX.cpp b/Source/WTF/wtf/posix/ThreadingPOSIX.cpp
+index a64641f83be..5d0fcd0a9ae 100644
+--- a/Source/WTF/wtf/posix/ThreadingPOSIX.cpp
++++ b/Source/WTF/wtf/posix/ThreadingPOSIX.cpp
+@@ -76,7 +76,9 @@
+ #if !OS(DARWIN) && OS(UNIX)
+ 
+ #include <semaphore.h>
++#if !defined(__AROS__)
+ #include <sys/mman.h>
++#endif
+ #include <unistd.h>
+ #include <pthread.h>
+ 
+-- 
+2.53.0
+
