@@ -5,8 +5,7 @@
 <h1 align="center">Meridien Web Browser</h1>
 
 <p align="center">
-  A web browser for <b>AROS</b> (x86_64), drawn by <b>WebKit 2.54.6</b>.<br>
-  <i>Made for SanpOS (AROS Distro)</i><br>
+  The web browser of <b>SanpOS</b> (AROS x86_64), drawn by <b>WebKit 2.54.6</b>.<br>
   Made by <b>NAZMERTSdev</b> together with <b>Claude (Anthropic)</b>.
 </p>
 
